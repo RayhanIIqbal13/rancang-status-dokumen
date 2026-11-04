@@ -162,6 +162,8 @@ Route::middleware(['auth'])->group(function () {
     // 7. Standar Biaya Masukan (SBM)
     Route::get('standar-biaya', [StandarBiayaController::class, 'index'])->name('standar-biaya.index');
     Route::post('standar-biaya', [StandarBiayaController::class, 'store'])->name('standar-biaya.store');
+    Route::put('standar-biaya/{standarBiaya}', [StandarBiayaController::class, 'update'])->name('standar-biaya.update');
+    Route::delete('standar-biaya/{standarBiaya}', [StandarBiayaController::class, 'destroy'])->name('standar-biaya.destroy');
 
     // 8. Users / Pengguna
     Route::get('pengguna', [PenggunaController::class, 'index'])->name('pengguna.index');

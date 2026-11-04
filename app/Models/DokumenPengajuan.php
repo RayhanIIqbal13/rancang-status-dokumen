@@ -24,6 +24,7 @@ class DokumenPengajuan extends Model
         'uraian',
         'tgl_pelaksanaan',
         'total_usulan',
+        'rab_items',
         'file_proposal',
         'status_terkini',
     ];
@@ -41,6 +42,7 @@ class DokumenPengajuan extends Model
         return [
             'tgl_pelaksanaan' => 'date',
             'total_usulan' => 'decimal:2',
+            'rab_items' => 'array',
             'status_terkini' => DocumentStatus::class,
         ];
     }

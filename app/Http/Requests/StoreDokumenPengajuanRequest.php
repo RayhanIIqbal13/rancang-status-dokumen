@@ -28,6 +28,7 @@ class StoreDokumenPengajuanRequest extends FormRequest
             'uraian' => ['required', 'string'],
             'tgl_pelaksanaan' => ['required', 'date'],
             'total_usulan' => ['required', 'numeric', 'min:0'],
+            'rab_items' => ['nullable'],
             'file_proposal' => ['nullable', 'file', 'mimes:pdf,doc,docx,zip', 'max:25600'],
         ];
     }

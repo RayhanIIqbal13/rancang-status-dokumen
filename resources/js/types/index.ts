@@ -160,6 +160,7 @@ export interface DokumenPengajuan {
     uraian: string;
     tgl_pelaksanaan: string;
     total_usulan: string | number;
+    rab_items?: any[];
     file_proposal: string | null;
     file_proposal_url?: string | null;
     has_file_proposal?: boolean;

@@ -80,6 +80,7 @@ class DokumenPengajuanController extends Controller
                 'Dana Riset & Publikasi',
                 'Kegiatan Kemahasiswaan',
             ],
+            'standarBiayaList' => StandarBiaya::orderBy('kategori')->orderBy('uraian_belanja')->get(),
         ]);
     }
 
@@ -96,6 +97,11 @@ class DokumenPengajuanController extends Controller
             $filePath = $request->file('file_proposal')->store('proposals', 'public');
         }
 
+        $rabItems = $request->input('rab_items');
+        if (is_string($rabItems)) {
+            $rabItems = json_decode($rabItems, true);
+        }
+
         $maxAttempts = 5;
         $attempt = 0;
         $document = null;
@@ -103,7 +109,7 @@ class DokumenPengajuanController extends Controller
         while ($attempt < $maxAttempts && ! $document) {
             $attempt++;
             try {
-                $document = DB::transaction(function () use ($user, $validated, $filePath) {
+                $document = DB::transaction(function () use ($user, $validated, $filePath, $rabItems) {
                     $nomorPengajuan = DokumenPengajuan::generateNextNomorPengajuan();
 
                     $doc = DokumenPengajuan::create([
@@ -114,6 +120,7 @@ class DokumenPengajuanController extends Controller
                         'uraian' => $validated['uraian'],
                         'tgl_pelaksanaan' => $validated['tgl_pelaksanaan'],
                         'total_usulan' => $validated['total_usulan'],
+                        'rab_items' => $rabItems,
                         'file_proposal' => $filePath,
                         'status_terkini' => DocumentStatus::Diajukan,
                     ]);

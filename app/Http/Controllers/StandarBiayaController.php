@@ -64,4 +64,32 @@ class StandarBiayaController extends Controller
 
         return back()->with('success', 'Standar Biaya Masukan berhasil ditambahkan.');
     }
+
+    /**
+     * Update the specified SBM item.
+     */
+    public function update(Request $request, StandarBiaya $standarBiaya): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kategori' => ['required', 'string', 'max:100'],
+            'uraian_belanja' => ['required', 'string', 'max:255'],
+            'satuan' => ['required', 'string', 'max:50'],
+            'batas_tarif' => ['required', 'numeric', 'min:0'],
+            'tahun' => ['required', 'integer', 'min:2020', 'max:2030'],
+        ]);
+
+        $standarBiaya->update($validated);
+
+        return back()->with('success', 'Standar Biaya Masukan berhasil diperbarui.');
+    }
+
+    /**
+     * Remove the specified SBM item.
+     */
+    public function destroy(StandarBiaya $standarBiaya): RedirectResponse
+    {
+        $standarBiaya->delete();
+
+        return back()->with('success', 'Standar Biaya Masukan berhasil dihapus.');
+    }
 }

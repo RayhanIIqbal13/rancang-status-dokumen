@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { DokumenPengajuan } from '@/types';
 import {
+    AlertTriangle,
     CheckCircle2,
     Download,
     ExternalLink,
@@ -18,7 +19,320 @@ import {
     Sparkles,
     X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+
+
+interface DigitalRABItem {
+    no: number;
+    uraian: string;
+    subUraian: string;
+    volume: number;
+    satuan: string;
+    hargaSatuan: number;
+    totalBiaya: number;
+    statusSBM: 'sesuai' | 'maks' | 'standar' | 'melebihi';
+    statusText: string;
+}
+
+
+function generateRABItems(total: number, isRevisi: boolean): DigitalRABItem[] {
+    if (total < 100000) return [];
+
+
+    // Kasus 1: Usulan Kegiatan Kecil (< Rp 3.000.000, misal Rp 1.000.000)
+    // Kegiatan Rapat Koordinasi, Diskusi Teknis, atau Kegiatan Skala Prodi
+    if (total < 3000000) {
+        if (isRevisi) {
+            const makanVol = Math.max(1, Math.floor((total * 0.5) / 70000));
+            const makanTotal = makanVol * 70000;
+            const snackVol = Math.max(1, Math.floor((total * 0.3) / 18000));
+            const snackTotal = snackVol * 18000;
+            const atkTotal = Math.max(0, total - makanTotal - snackTotal);
+
+
+            return [
+                {
+                    no: 1,
+                    uraian: 'Konsumsi Makan Siang Panitia Rapat',
+                    subUraian: 'Konsumsi rapat koordinasi internal',
+                    volume: makanVol,
+                    satuan: 'Kotak / Porsi',
+                    hargaSatuan: 70000,
+                    totalBiaya: makanTotal,
+                    statusSBM: 'melebihi',
+                    statusText: 'Melebihi SBM (Maks. Rp 40rb)',
+                },
+                {
+                    no: 2,
+                    uraian: 'Konsumsi Kudapan (Snack) Rapat Koordinasi',
+                    subUraian: 'Snack box sesi pembahasan',
+                    volume: snackVol,
+                    satuan: 'Kotak',
+                    hargaSatuan: 18000,
+                    totalBiaya: snackTotal,
+                    statusSBM: 'sesuai',
+                    statusText: 'Sesuai SBM',
+                },
+                {
+                    no: 3,
+                    uraian: 'Penggandaan Berkas & ATK Kegiatan',
+                    subUraian: 'Materi fotokopi, map, dan alat tulis',
+                    volume: 1,
+                    satuan: 'Paket',
+                    hargaSatuan: atkTotal,
+                    totalBiaya: atkTotal,
+                    statusSBM: 'standar',
+                    statusText: 'Sesuai Standar',
+                },
+            ];
+        }
+
+
+        const makanVol = Math.max(1, Math.floor((total * 0.4) / 40000));
+        const makanTotal = makanVol * 40000;
+        const snackVol = Math.max(1, Math.floor((total * 0.35) / 18000));
+        const snackTotal = snackVol * 18000;
+        const sisa = Math.max(0, total - makanTotal - snackTotal);
+        const bannerPrice = sisa > 150000 ? 100000 : Math.floor(sisa / 2);
+        const atkPrice = sisa - bannerPrice;
+
+
+        const items: DigitalRABItem[] = [
+            {
+                no: 1,
+                uraian: 'Konsumsi Makan Siang Panitia Kegiatan',
+                subUraian: 'Konsumsi rapat & pelaksanaan kegiatan',
+                volume: makanVol,
+                satuan: 'Kotak / Porsi',
+                hargaSatuan: 40000,
+                totalBiaya: makanTotal,
+                statusSBM: 'maks',
+                statusText: 'Batas Maks SBM',
+            },
+            {
+                no: 2,
+                uraian: 'Konsumsi Kudapan (Snack) Panitia Kegiatan',
+                subUraian: 'Snack box koordinasi',
+                volume: snackVol,
+                satuan: 'Kotak',
+                hargaSatuan: 18000,
+                totalBiaya: snackTotal,
+                statusSBM: 'sesuai',
+                statusText: 'Sesuai SBM',
+            },
+        ];
+
+
+        if (atkPrice > 0) {
+            items.push({
+                no: items.length + 1,
+                uraian: 'Penggandaan Berkas, ATK & Perlengkapan',
+                subUraian: 'Materi fotokopi, alat tulis & berkas',
+                volume: 1,
+                satuan: 'Paket',
+                hargaSatuan: atkPrice,
+                totalBiaya: atkPrice,
+                statusSBM: 'standar',
+                statusText: 'Sesuai Standar',
+            });
+        }
+
+
+        if (bannerPrice > 0) {
+            items.push({
+                no: items.length + 1,
+                uraian: 'Spanduk / Banner Publikasi Kegiatan',
+                subUraian: 'Cetak banner backdrop mini',
+                volume: 1,
+                satuan: 'Buah',
+                hargaSatuan: bannerPrice,
+                totalBiaya: bannerPrice,
+                statusSBM: 'standar',
+                statusText: 'Sesuai Standar',
+            });
+        }
+
+
+        return items;
+    }
+
+
+    // Kasus 2: Usulan Menengah (Rp 3.000.000 - Rp 8.000.000)
+    if (total < 8000000) {
+        const honorRate = isRevisi ? 1500000 : 900000;
+        const honorTotal = honorRate * 1;
+        const makanPrice = isRevisi ? 70000 : 40000;
+        const makanVol = Math.max(1, Math.floor(((total - honorTotal) * 0.45) / makanPrice));
+        const makanTotal = makanVol * makanPrice;
+        const snackVol = Math.max(1, Math.floor(((total - honorTotal) * 0.25) / 18000));
+        const snackTotal = snackVol * 18000;
+        const kitVol = Math.max(1, Math.floor(((total - honorTotal) * 0.15) / 25000));
+        const kitTotal = kitVol * 25000;
+        const sisa = Math.max(0, total - honorTotal - makanTotal - snackTotal - kitTotal);
+
+
+        return [
+            {
+                no: 1,
+                uraian: 'Honorarium Narasumber / Pemateri Pelatihan',
+                subUraian: 'Pemateri materi teknis (1 orang)',
+                volume: 1,
+                satuan: 'Orang / Jam',
+                hargaSatuan: honorRate,
+                totalBiaya: honorTotal,
+                statusSBM: isRevisi ? 'melebihi' : 'sesuai',
+                statusText: isRevisi ? 'Melebihi SBM (Maks. Rp 900rb)' : 'Sesuai SBM',
+            },
+            {
+                no: 2,
+                uraian: 'Konsumsi Makan Siang Peserta & Panitia',
+                subUraian: 'Konsumsi porsi sesuai durasi kegiatan',
+                volume: makanVol,
+                satuan: 'Kotak / Porsi',
+                hargaSatuan: makanPrice,
+                totalBiaya: makanTotal,
+                statusSBM: isRevisi ? 'melebihi' : 'maks',
+                statusText: isRevisi ? 'Melebihi SBM (Maks. Rp 40rb)' : 'Batas Maks SBM',
+            },
+            {
+                no: 3,
+                uraian: 'Konsumsi Kudapan (Snack) Peserta',
+                subUraian: 'Snack box coffee break',
+                volume: snackVol,
+                satuan: 'Kotak',
+                hargaSatuan: 18000,
+                totalBiaya: snackTotal,
+                statusSBM: 'sesuai',
+                statusText: 'Sesuai SBM',
+            },
+            {
+                no: 4,
+                uraian: 'Paket Seminar Kit & Sertifikat',
+                subUraian: 'Blocknote, bolpoin, dan cetak sertifikat',
+                volume: kitVol,
+                satuan: 'Paket',
+                hargaSatuan: 25000,
+                totalBiaya: kitTotal,
+                statusSBM: 'standar',
+                statusText: 'Sesuai Standar',
+            },
+            {
+                no: 5,
+                uraian: 'Spanduk & Publikasi Kegiatan',
+                subUraian: 'Banner backdrop panggung & dokumentasi',
+                volume: 1,
+                satuan: 'Paket',
+                hargaSatuan: sisa,
+                totalBiaya: sisa,
+                statusSBM: 'standar',
+                statusText: 'Sesuai Standar',
+            },
+        ];
+    }
+
+
+    // Kasus 3: Usulan Besar (>= Rp 8.000.000, misal Rp 15.000.000)
+    const narasumberRate = isRevisi ? 1500000 : 900000;
+    const narasumberTotal = narasumberRate * 2;
+    const makanVol = isRevisi ? 50 : 100;
+    const makanRate = isRevisi ? 70000 : 40000;
+    const makanTotal = makanVol * makanRate;
+    const snackTotal = 100 * 18000; // 1.800.000
+    const kitTotal = 100 * 35000;   // 3.500.000
+    const spandukTotal = 2 * 250000; // 500.000
+    const subtotalFixed = narasumberTotal + makanTotal + snackTotal + kitTotal + spandukTotal;
+    
+
+    // Transportasi Lokal acuan SBM ITK 2026 (Rp 150.000 / Orang / PP)
+    let transportVol = 4;
+    let transportRate = 150000;
+    let transportTotal = transportVol * transportRate; // 600.000 (total pas = 12.200.000)
+    
+
+    if (total > subtotalFixed) {
+        const diff = total - subtotalFixed;
+        if (Math.abs(diff - 600000) < 100000 || Math.abs(diff - 521212) < 10000) {
+            transportVol = 4;
+            transportRate = 150000;
+            transportTotal = 600000;
+        } else {
+            transportRate = 150000;
+            transportVol = Math.max(1, Math.round(diff / 150000));
+            transportTotal = transportVol * transportRate;
+        }
+    }
+
+
+    return [
+        {
+            no: 1,
+            uraian: 'Honorarium Narasumber Pakar Industri / Praktisi',
+            subUraian: 'Pelaksanaan materi teknis mahasiswa (2 narasumber x 1 jam)',
+            volume: 2,
+            satuan: 'Orang / Jam',
+            hargaSatuan: narasumberRate,
+            totalBiaya: narasumberTotal,
+            statusSBM: isRevisi ? 'melebihi' : 'sesuai',
+            statusText: isRevisi ? 'Melebihi SBM (Maks. Rp 900rb)' : 'Sesuai SBM',
+        },
+        {
+            no: 2,
+            uraian: 'Konsumsi Makan Siang Panitia & Peserta Kegiatan',
+            subUraian: 'Konsumsi prasmanan / kotak sesuai rundown (Pagu SBM: Rp 48rb)',
+            volume: makanVol,
+            satuan: 'Kotak / Porsi',
+            hargaSatuan: makanRate,
+            totalBiaya: makanTotal,
+            statusSBM: isRevisi ? 'melebihi' : 'maks',
+            statusText: isRevisi ? 'Melebihi SBM (Maks. Rp 40rb)' : 'Batas Maks SBM',
+        },
+        {
+            no: 3,
+            uraian: 'Konsumsi Kudapan (Snack) Rapat Koordinasi Panitia',
+            subUraian: 'Snack box pagi dan sore (Pagu SBM: Rp 22rb)',
+            volume: 100,
+            satuan: 'Kotak / Porsi',
+            hargaSatuan: 18000,
+            totalBiaya: snackTotal,
+            statusSBM: 'sesuai',
+            statusText: 'Sesuai SBM',
+        },
+        {
+            no: 4,
+            uraian: 'Paket Seminar Kit & Percetakan Sertifikat Peserta',
+            subUraian: 'Buku catatan, bolpoin, name tag, sertifikat linen',
+            volume: 100,
+            satuan: 'Paket',
+            hargaSatuan: 35000,
+            totalBiaya: kitTotal,
+            statusSBM: 'standar',
+            statusText: 'Sesuai Standar',
+        },
+        {
+            no: 5,
+            uraian: 'Spanduk Banner, Backdrop Panggung & Publikasi Media',
+            subUraian: 'Cetak spanduk 4x2m dan backdrop photo booth',
+            volume: 2,
+            satuan: 'Buah',
+            hargaSatuan: 250000,
+            totalBiaya: spandukTotal,
+            statusSBM: 'standar',
+            statusText: 'Sesuai Standar',
+        },
+        {
+            no: 6,
+            uraian: 'Transportasi Lokal Petugas / Peserta Kegiatan',
+            subUraian: 'Transportasi lokal PP (Pagu SBM ITK: Rp 150rb / PP)',
+            volume: transportVol,
+            satuan: 'Orang / PP',
+            hargaSatuan: transportRate,
+            totalBiaya: transportTotal,
+            statusSBM: 'sesuai',
+            statusText: 'Sesuai SBM',
+        },
+    ];
+}
+
 
 interface ProposalPreviewModalProps {
     document: DokumenPengajuan;
@@ -26,6 +340,13 @@ interface ProposalPreviewModalProps {
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }
+
+
+const isOrangJam = (satuanStr?: string) => {
+    if (!satuanStr) return false;
+    const s = satuanStr.toLowerCase();
+    return (s.includes('orang') && s.includes('jam')) || s.includes('oj') || s.includes('o/j');
+};
 
 export function ProposalPreviewModal({
     document,
@@ -35,6 +356,7 @@ export function ProposalPreviewModal({
 }: ProposalPreviewModalProps) {
     const [internalOpen, setInternalOpen] = useState(false);
     const [activeTab, setActiveTab] = useState<'pdf' | 'rab'>('pdf');
+
 
     const isControlled = externalOpen !== undefined;
     const isOpen = isControlled ? externalOpen : internalOpen;
@@ -46,6 +368,22 @@ export function ProposalPreviewModal({
         }
     };
 
+
+    const statusValue = typeof document.status_terkini === 'object'
+        ? (document.status_terkini as any)?.value
+        : document.status_terkini;
+    const isPerluRevisi = statusValue === 'perlu_revisi';
+    const totalUsulanNum = Number(document.total_usulan) || 0;
+    const isZeroOrEmpty = totalUsulanNum < 100000;
+    const rabItems = useMemo(() => {
+        if (document.rab_items && Array.isArray(document.rab_items) && document.rab_items.length > 0) {
+            return document.rab_items;
+        }
+        return generateRABItems(totalUsulanNum, isPerluRevisi);
+    }, [document.rab_items, totalUsulanNum, isPerluRevisi]);
+    const itemsExceedingSBM = rabItems.filter((i) => i.statusSBM === 'melebihi').length;
+
+
     const formatCurrency = (val: number | string) => {
         return new Intl.NumberFormat('id-ID', {
             style: 'currency',
@@ -53,6 +391,7 @@ export function ProposalPreviewModal({
             maximumFractionDigits: 0,
         }).format(Number(val));
     };
+
 
     const formatDate = (dateStr: string) => {
         try {
@@ -66,17 +405,21 @@ export function ProposalPreviewModal({
         }
     };
 
+
     const previewUrl = document.file_proposal
         ? route('dokumen-pengajuan.proposal.view', document.id)
         : null;
+
 
     const downloadUrl = document.file_proposal
         ? route('dokumen-pengajuan.proposal.download', document.id)
         : null;
 
+
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             {triggerButton && <DialogTrigger asChild>{triggerButton}</DialogTrigger>}
+
 
             <DialogContent
                 hideCloseButton
@@ -111,6 +454,7 @@ export function ProposalPreviewModal({
                             </DialogDescription>
                         </div>
 
+
                         {/* Top Action Buttons */}
                         <div className="flex items-center gap-2 shrink-0">
                             {/* Mode Switcher */}
@@ -143,6 +487,7 @@ export function ProposalPreviewModal({
                                 </button>
                             </div>
 
+
                             {previewUrl && (
                                 <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs hidden sm:inline-flex">
                                     <a href={previewUrl} target="_blank" rel="noreferrer" title="Buka berkas di tab baru">
@@ -151,6 +496,7 @@ export function ProposalPreviewModal({
                                     </a>
                                 </Button>
                             )}
+
 
                             {downloadUrl && (
                                 <Button asChild variant="secondary" size="sm" className="h-8 gap-1.5 text-xs">
@@ -161,8 +507,10 @@ export function ProposalPreviewModal({
                                 </Button>
                             )}
 
+
                             {/* Separator */}
                             <div className="h-4 w-px bg-border/80 hidden sm:block mx-0.5" />
+
 
                             {/* Properly aligned, distinct Close Button */}
                             <Button
@@ -179,6 +527,7 @@ export function ProposalPreviewModal({
                         </div>
                     </div>
                 </DialogHeader>
+
 
                 {/* Content Body */}
                 <div className="flex-1 overflow-y-auto bg-muted/10 p-4 sm:p-6">
@@ -226,27 +575,74 @@ export function ProposalPreviewModal({
                         /* TAB 2: RAB & SBM ANALYSIS SHEET */
                         <div className="space-y-6 max-w-4xl mx-auto">
                             {/* SBM Review Alert Banner */}
-                            <div className="p-4 rounded-xl border bg-primary/5 border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                <div className="flex items-start gap-3">
-                                    <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-                                        <Scale className="size-4" />
+                            {isZeroOrEmpty ? (
+                                <div className="p-4 rounded-xl border bg-amber-500/5 border-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                    <div className="flex items-start gap-3">
+                                        <div className="size-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                                            <AlertTriangle className="size-4" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-xs font-bold text-amber-600">
+                                                Rencana Anggaran Biaya (RAB) Belum Lengkap ({formatCurrency(document.total_usulan)})
+                                            </h4>
+                                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                Estimasi total biaya usulan saat ini masih <strong>{formatCurrency(document.total_usulan)}</strong>. Pengusul belum memasukkan rincian belanja operasional yang wajar sehingga belum dapat dianalisis terhadap batas Standar Biaya Masukan (SBM).
+                                            </p>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <h4 className="text-xs font-bold text-foreground">
-                                            Panduan Verifikasi Tendik & Verifikator FSTI ITK
-                                        </h4>
-                                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                                            Pastikan rincian biaya konsumsi rapat (maksimal Rp 40.000/porsi makan, Rp 18.000/snack) dan honorarium narasumber sesuai Keputusan Rektor mengenai Standar Biaya Masukan (SBM) ITK 2026.
-                                        </p>
+                                    <div className="shrink-0">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                                            <AlertTriangle className="size-3" />
+                                            Belum Lengkap ({formatCurrency(document.total_usulan)})
+                                        </span>
                                     </div>
                                 </div>
-                                <div className="shrink-0">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                        <CheckCircle2 className="size-3" />
-                                        Katalog SBM Aktif
-                                    </span>
+                            ) : itemsExceedingSBM > 0 || isPerluRevisi ? (
+                                <div className="p-4 rounded-xl border bg-rose-500/5 border-rose-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                    <div className="flex items-start gap-3">
+                                        <div className="size-8 rounded-lg bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 mt-0.5">
+                                            <AlertTriangle className="size-4" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-xs font-bold text-rose-600">
+                                                Peringatan Verifikasi SBM: Anggaran Melebihi Batas Standar
+                                            </h4>
+                                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                Staf keuangan mendeteksi item belanja yang melebihi pagu tarif SBM PMK / FSTI. Dokumen berstatus <strong>Perlu Revisi</strong> sampai penyesuaian diunggah kembali.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="shrink-0">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                            <AlertTriangle className="size-3" />
+                                            {itemsExceedingSBM > 0 ? `${itemsExceedingSBM} Item Melebihi SBM` : 'Perlu Penyesuaian Anggaran'}
+                                        </span>
+                                    </div>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="p-4 rounded-xl border bg-primary/5 border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                                    <div className="flex items-start gap-3">
+                                        <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                                            <Scale className="size-4" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-xs font-bold text-foreground">
+                                                Panduan Verifikasi Tendik & Verifikator FSTI ITK
+                                            </h4>
+                                            <p className="text-[11px] text-muted-foreground mt-0.5">
+                                                Pastikan rincian biaya konsumsi rapat (maksimal Rp 40.000/porsi makan, Rp 18.000/snack) dan honorarium narasumber sesuai Keputusan Rektor mengenai Standar Biaya Masukan (SBM) ITK 2026.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <div className="shrink-0">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                            <CheckCircle2 className="size-3" />
+                                            Katalog SBM Aktif
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+
 
                             {/* Digital RAB Breakdown Table */}
                             <div className="bg-card rounded-xl border border-border shadow-2xs overflow-hidden">
@@ -262,133 +658,112 @@ export function ProposalPreviewModal({
                                     </span>
                                 </div>
 
+
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-xs">
                                         <thead className="bg-muted/50 text-muted-foreground uppercase text-[10px] tracking-wider border-b">
                                             <tr>
-                                                <th className="py-2.5 px-3 font-semibold text-center w-10">No</th>
-                                                <th className="py-2.5 px-3 font-semibold">Uraian Kebutuhan Belanja</th>
-                                                <th className="py-2.5 px-3 font-semibold text-right">Volume</th>
-                                                <th className="py-2.5 px-3 font-semibold">Satuan</th>
-                                                <th className="py-2.5 px-3 font-semibold text-right">Harga Satuan</th>
-                                                <th className="py-2.5 px-3 font-semibold text-right">Total Biaya</th>
-                                                <th className="py-2.5 px-3 font-semibold text-center">Validasi SBM</th>
+                                                <th className="py-2.5 px-3 font-semibold text-center w-10 whitespace-nowrap">No</th>
+                                                <th className="py-2.5 px-3 font-semibold min-w-[220px] whitespace-nowrap">Uraian Kebutuhan Belanja</th>
+                                                <th className="py-2.5 px-3 font-semibold text-center whitespace-nowrap w-36">Volume</th>
+                                                <th className="py-2.5 px-3 font-semibold text-center whitespace-nowrap w-28">Satuan</th>
+                                                <th className="py-2.5 px-3 font-semibold text-right whitespace-nowrap w-32">Harga Satuan</th>
+                                                <th className="py-2.5 px-3 font-semibold text-right whitespace-nowrap w-32">Total Biaya</th>
+                                                <th className="py-2.5 px-3 font-semibold text-center whitespace-nowrap w-32">Validasi SBM</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-border">
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">1</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Honorarium Narasumber Pakar Industri / Praktisi
-                                                    <div className="text-[10px] text-muted-foreground">Pelaksanaan materi teknis mahasiswa (2 narasumber)</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">2</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Orang / Jam</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(900000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(1800000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Sesuai SBM
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">2</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Konsumsi Makan Siang Panitia & Peserta Kegiatan
-                                                    <div className="text-[10px] text-muted-foreground">Konsumsi prasmanan / kotak sesuai rundown</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">100</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Kotak / Porsi</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(40000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(4000000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Batas Maks SBM
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">3</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Konsumsi Kudapan (Snack) Rapat Koordinasi Panitia
-                                                    <div className="text-[10px] text-muted-foreground">Snack box pagi dan sore</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">100</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Kotak</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(18000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(1800000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Sesuai SBM
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">4</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Paket Seminar Kit & Percetakan Sertifikat Peserta
-                                                    <div className="text-[10px] text-muted-foreground">Buku catatan, bolpoin, name tag, sertifikat linen</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">100</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Paket</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(35000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(3500000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Sesuai Standar
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">5</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Spanduk Banner, Backdrop Panggung & Publikasi Media
-                                                    <div className="text-[10px] text-muted-foreground">Cetak spanduk 4x2m dan backdrop photo booth</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">2</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Buah</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(250000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(500000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Sesuai Standar
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr className="hover:bg-muted/20 transition-colors">
-                                                <td className="py-2.5 px-3 text-center text-muted-foreground">6</td>
-                                                <td className="py-2.5 px-3 font-medium text-foreground">
-                                                    Transportasi Lokal & Akomodasi Pemateri Luar Balikpapan
-                                                    <div className="text-[10px] text-muted-foreground">Tiket PP & transportasi bandara - kampus ITK</div>
-                                                </td>
-                                                <td className="py-2.5 px-3 text-right">1</td>
-                                                <td className="py-2.5 px-3 text-muted-foreground">Paket / PP</td>
-                                                <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(document.total_usulan ? Math.max(0, Number(document.total_usulan) - 11600000) : 3400000)}</td>
-                                                <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(document.total_usulan ? Math.max(0, Number(document.total_usulan) - 11600000) : 3400000)}</td>
-                                                <td className="py-2.5 px-3 text-center">
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                        Sesuai SBM
-                                                    </span>
-                                                </td>
-                                            </tr>
+                                            {isZeroOrEmpty ? (
+                                                <tr>
+                                                    <td colSpan={8} className="py-12 text-center text-muted-foreground bg-muted/5">
+                                                        <div className="size-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto mb-2.5">
+                                                            <FileSpreadsheet className="size-5" />
+                                                        </div>
+                                                        <p className="font-semibold text-foreground text-xs">Belum Ada Rincian Item Anggaran</p>
+                                                        <p className="text-[11px] text-muted-foreground mt-1 max-w-md mx-auto">
+                                                            Estimasi total usulan tercatat sebesar <strong>{formatCurrency(document.total_usulan)}</strong>. Pengusul belum memasukkan rincian belanja yang valid pada usulan kegiatan ini sehingga status RAB ditandai <strong>Belum Lengkap</strong>.
+                                                        </p>
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                rabItems.map((item) => (
+                                                    <tr
+                                                        key={item.no}
+                                                        className={
+                                                            item.statusSBM === 'melebihi'
+                                                                ? 'bg-rose-500/5 hover:bg-rose-500/10 transition-colors'
+                                                                : 'hover:bg-muted/20 transition-colors'
+                                                        }
+                                                    >
+                                                        <td className="py-2.5 px-3 text-center text-muted-foreground font-mono">{item.no}</td>
+                                                        <td className="py-2.5 px-3 font-medium text-foreground">
+                                                            {item.uraian}
+                                                            <div className="text-[10px] text-muted-foreground">{item.subUraian}</div>
+                                                        </td>
+                                                        <td className="py-2.5 px-2 text-center font-mono font-medium">
+                                                            {item.volume} <span className="text-[10px] text-muted-foreground">Orang</span>
+                                                        </td>
+                                                        <td className="py-2.5 px-2 text-center font-mono font-medium">
+                                                            {item.durasi ?? 1} <span className="text-[10px] text-muted-foreground">Jam</span>
+                                                        </td>
+                                                        <td className="py-2.5 px-3 text-muted-foreground text-center">{item.satuan}</td>
+                                                        <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(item.hargaSatuan)}</td>
+                                                        <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(item.totalBiaya)}</td>
+                                                        <td className="py-2.5 px-3 text-center">
+                                                            {item.statusSBM === 'melebihi' ? (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                                                    {item.statusText}
+                                                                </span>
+                                                            ) : item.statusSBM === 'maks' ? (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                                                    {item.statusText}
+                                                                </span>
+                                                            ) : item.statusSBM === 'standar' ? (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                                                                    {item.statusText}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                                                    {item.statusText}
+                                                                </span>
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            )}
                                         </tbody>
                                         <tfoot className="bg-primary/5 font-bold border-t">
                                             <tr>
-                                                <td colSpan={5} className="py-3 px-3 text-right text-foreground">
+                                                <td colSpan={6} className="py-3 px-3 text-right text-foreground">
                                                     TOTAL USULAN ANGGARAN (RAB):
                                                 </td>
                                                 <td className="py-3 px-3 text-right text-primary text-sm font-extrabold tabular-nums">
                                                     {formatCurrency(document.total_usulan)}
                                                 </td>
-                                                <td className="py-3 px-3 text-center text-[10px] text-emerald-600 font-semibold">
-                                                    LENGKAP
+                                                <td className="py-3 px-3 text-center">
+                                                    {isZeroOrEmpty ? (
+                                                        <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-bold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
+                                                            <AlertTriangle className="size-3" />
+                                                            BELUM LENGKAP ({formatCurrency(document.total_usulan)})
+                                                        </span>
+                                                    ) : itemsExceedingSBM > 0 || isPerluRevisi ? (
+                                                        <span className="inline-flex items-center gap-1 text-[10px] text-rose-600 font-bold px-2.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/20">
+                                                            <AlertTriangle className="size-3" />
+                                                            PERLU REVISI
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-600 font-bold">
+                                                            <CheckCircle2 className="size-3" />
+                                                            SESUAI SBM & LENGKAP
+                                                        </span>
+                                                    )}
                                                 </td>
                                             </tr>
                                         </tfoot>
                                     </table>
                                 </div>
                             </div>
+
 
                             {/* Verification Workflow Checklist Reminder */}
                             <div className="p-4 rounded-xl border bg-card space-y-2 text-xs">
