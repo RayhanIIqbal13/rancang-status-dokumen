@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\DocumentStatus;
 use App\Http\Requests\StoreBuktiPengeluaranRequest;
 use App\Models\BuktiPengeluaran;
 use App\Models\DokumenPengajuan;
@@ -35,7 +36,12 @@ class BuktiPengeluaranController extends Controller
             ->latest();
 
         if ($request->filled('status_validasi') && $request->query('status_validasi') !== 'all') {
-            $query->where('status_validasi_sbm', $request->query('status_validasi'));
+            $valStatus = $request->query('status_validasi');
+            if ($valStatus === 'Perlu Verifikasi') {
+                $query->whereIn('status_validasi_sbm', ['Perlu Verifikasi', 'Melebihi SBM', 'Belum Divalidasi']);
+            } else {
+                $query->where('status_validasi_sbm', $valStatus);
+            }
         }
 
         if ($request->filled('search')) {
@@ -55,7 +61,7 @@ class BuktiPengeluaranController extends Controller
             'total_bukti' => BuktiPengeluaran::whereHas('dokumenPengajuan', fn ($q) => $q->accessibleBy($user))->count(),
             'total_nominal' => (float) BuktiPengeluaran::whereHas('dokumenPengajuan', fn ($q) => $q->accessibleBy($user))->sum('nominal'),
             'sesuai_sbm' => BuktiPengeluaran::whereHas('dokumenPengajuan', fn ($q) => $q->accessibleBy($user))->where('status_validasi_sbm', 'Sesuai SBM')->count(),
-            'perlu_verifikasi' => BuktiPengeluaran::whereHas('dokumenPengajuan', fn ($q) => $q->accessibleBy($user))->where('status_validasi_sbm', 'Perlu Verifikasi')->count(),
+            'perlu_verifikasi' => BuktiPengeluaran::whereHas('dokumenPengajuan', fn ($q) => $q->accessibleBy($user))->whereIn('status_validasi_sbm', ['Perlu Verifikasi', 'Melebihi SBM', 'Belum Divalidasi'])->count(),
         ];
 
         return Inertia::render('bukti-pengeluaran/index', [
@@ -74,6 +80,24 @@ class BuktiPengeluaranController extends Controller
     public function store(DokumenPengajuan $dokumenPengajuan, StoreBuktiPengeluaranRequest $request): RedirectResponse
     {
         $this->authorize('view', $dokumenPengajuan);
+
+        $user = $request->user();
+        if ($user->isStafKeuangan() || $user->isPimpinan()) {
+            abort(403, 'Hanya mahasiswa pengaju / pengusul yang berwenang menambahkan bukti pengeluaran SPJ. Staf keuangan dan pimpinan bertugas memverifikasi berkas.');
+        }
+
+        // SPJ lock: cannot upload before approved by pimpinan
+        $allowedStatuses = [
+            DocumentStatus::Disetujui,
+            DocumentStatus::SpjDiverifikasi,
+            DocumentStatus::DiteruskanPPK,
+            DocumentStatus::DiprosesSakti,
+            DocumentStatus::DanaCair,
+        ];
+
+        if (! in_array($dokumenPengajuan->status_terkini, $allowedStatuses, true) && ! $dokumenPengajuan->is_spj_revision) {
+            abort(403, 'Bukti pengeluaran SPJ dikunci dan tidak dapat diakses atau diunggah sebelum usulan kegiatan disetujui oleh Pimpinan.');
+        }
 
         $validated = $request->validated();
 
@@ -114,6 +138,11 @@ class BuktiPengeluaranController extends Controller
     public function destroy(DokumenPengajuan $dokumenPengajuan, BuktiPengeluaran $buktiPengeluaran): RedirectResponse
     {
         $this->authorize('view', $dokumenPengajuan);
+
+        $user = auth()->user();
+        if ($user && ($user->isStafKeuangan() || $user->isPimpinan())) {
+            abort(403, 'Staf keuangan dan pimpinan tidak berwenang menghapus bukti pengeluaran SPJ pengusul.');
+        }
 
         if ($buktiPengeluaran->file_digital) {
             Storage::disk('public')->delete($buktiPengeluaran->file_digital);

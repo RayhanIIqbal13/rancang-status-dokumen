@@ -430,13 +430,13 @@ export default function StandarBiayaIndex({ items, categories, filters, stats }:
                                     <TableHead className="text-center w-36 whitespace-nowrap">Satuan</TableHead>
                                     <TableHead className="text-right w-44 whitespace-nowrap">Batas Tarif Maksimal</TableHead>
                                     <TableHead className="text-center w-20 whitespace-nowrap">Tahun</TableHead>
-                                    <TableHead className="text-center w-24 whitespace-nowrap">Aksi</TableHead>
+                                    {isStaffOrAdmin && <TableHead className="text-center w-24 whitespace-nowrap">Aksi</TableHead>}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {items.data.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-muted-foreground h-28 text-center text-xs">
+                                        <TableCell colSpan={isStaffOrAdmin ? 7 : 6} className="text-muted-foreground h-28 text-center text-xs">
                                             Tidak ada data Standar Biaya Masukan yang sesuai kriteria pencarian.
                                         </TableCell>
                                     </TableRow>
@@ -461,30 +461,32 @@ export default function StandarBiayaIndex({ items, categories, filters, stats }:
                                                 {formatCurrency(item.batas_tarif)}
                                             </TableCell>
                                             <TableCell className="text-muted-foreground text-center font-mono text-[11px]">{item.tahun}</TableCell>
-                                            <TableCell className="text-center">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleOpenEdit(item)}
-                                                        className="size-7 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
-                                                        title="Ubah / Edit SBM"
-                                                    >
-                                                        <Pencil className="size-3.5" />
-                                                    </Button>
-                                                    <Button
-                                                        type="button"
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        onClick={() => handleOpenDelete(item)}
-                                                        className="size-7 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-                                                        title="Hapus SBM"
-                                                    >
-                                                        <Trash2 className="size-3.5" />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
+                                            {isStaffOrAdmin && (
+                                                <TableCell className="text-center">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleOpenEdit(item)}
+                                                            className="size-7 rounded-md text-muted-foreground hover:bg-primary/10 hover:text-primary transition-colors"
+                                                            title="Ubah / Edit SBM"
+                                                        >
+                                                            <Pencil className="size-3.5" />
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleOpenDelete(item)}
+                                                            className="size-7 rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+                                                            title="Hapus SBM"
+                                                        >
+                                                            <Trash2 className="size-3.5" />
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            )}
                                         </TableRow>
                                     ))
                                 )}
@@ -524,167 +526,172 @@ export default function StandarBiayaIndex({ items, categories, filters, stats }:
                     )}
                 </div>
 
-                {/* Edit SBM Dialog */}
-                <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-                    <DialogContent className="max-w-md rounded-xl">
-                        <form onSubmit={handleSubmitEdit}>
-                            <DialogHeader className="border-b pb-3">
-                                <DialogTitle className="text-base font-semibold tracking-tight">
-                                    Ubah Standar Biaya Masukan
-                                </DialogTitle>
-                                <DialogDescription className="text-muted-foreground text-xs">
-                                    Perbarui plafon tarif atau informasi kategori SBM resmi ITK.
-                                </DialogDescription>
-                            </DialogHeader>
+                {/* Modals for Staff and Admin only */}
+                {isStaffOrAdmin && (
+                    <>
+                        {/* Edit SBM Dialog */}
+                        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+                            <DialogContent className="max-w-md rounded-xl">
+                                <form onSubmit={handleSubmitEdit}>
+                                    <DialogHeader className="border-b pb-3">
+                                        <DialogTitle className="text-base font-semibold tracking-tight">
+                                            Ubah Standar Biaya Masukan
+                                        </DialogTitle>
+                                        <DialogDescription className="text-muted-foreground text-xs">
+                                            Perbarui plafon tarif atau informasi kategori SBM resmi ITK.
+                                        </DialogDescription>
+                                    </DialogHeader>
 
-                            <div className="space-y-3.5 py-4">
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit_kategori" className="text-xs font-medium">
-                                        Kategori Belanja <span className="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="edit_kategori"
-                                        placeholder="Contoh: Honorarium, Konsumsi, Transportasi"
-                                        value={editData.kategori}
-                                        onChange={(e) => setEditData('kategori', e.target.value)}
-                                        className="h-8 text-xs"
-                                        required
-                                    />
-                                    {editErrors.kategori && <p className="text-destructive text-[11px]">{editErrors.kategori}</p>}
-                                </div>
+                                    <div className="space-y-3.5 py-4">
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="edit_kategori" className="text-xs font-medium">
+                                                Kategori Belanja <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="edit_kategori"
+                                                placeholder="Contoh: Honorarium, Konsumsi, Transportasi"
+                                                value={editData.kategori}
+                                                onChange={(e) => setEditData('kategori', e.target.value)}
+                                                className="h-8 text-xs"
+                                                required
+                                            />
+                                            {editErrors.kategori && <p className="text-destructive text-[11px]">{editErrors.kategori}</p>}
+                                        </div>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit_uraian_belanja" className="text-xs font-medium">
-                                        Uraian Belanja <span className="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="edit_uraian_belanja"
-                                        placeholder="Contoh: Honor Narasumber / Pakar Luar PTN"
-                                        value={editData.uraian_belanja}
-                                        onChange={(e) => setEditData('uraian_belanja', e.target.value)}
-                                        className="h-8 text-xs"
-                                        required
-                                    />
-                                    {editErrors.uraian_belanja && <p className="text-destructive text-[11px]">{editErrors.uraian_belanja}</p>}
-                                </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="edit_uraian_belanja" className="text-xs font-medium">
+                                                Uraian Belanja <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="edit_uraian_belanja"
+                                                placeholder="Contoh: Honor Narasumber / Pakar Luar PTN"
+                                                value={editData.uraian_belanja}
+                                                onChange={(e) => setEditData('uraian_belanja', e.target.value)}
+                                                className="h-8 text-xs"
+                                                required
+                                            />
+                                            {editErrors.uraian_belanja && <p className="text-destructive text-[11px]">{editErrors.uraian_belanja}</p>}
+                                        </div>
 
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="edit_satuan" className="text-xs font-medium">
-                                            Satuan <span className="text-destructive">*</span>
-                                        </Label>
-                                        <Input
-                                            id="edit_satuan"
-                                            placeholder="Contoh: Orang / Jam"
-                                            value={editData.satuan}
-                                            onChange={(e) => setEditData('satuan', e.target.value)}
-                                            className="h-8 text-xs"
-                                            required
-                                        />
-                                        {editErrors.satuan && <p className="text-destructive text-[11px]">{editErrors.satuan}</p>}
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="edit_satuan" className="text-xs font-medium">
+                                                    Satuan <span className="text-destructive">*</span>
+                                                </Label>
+                                                <Input
+                                                    id="edit_satuan"
+                                                    placeholder="Contoh: Orang / Jam"
+                                                    value={editData.satuan}
+                                                    onChange={(e) => setEditData('satuan', e.target.value)}
+                                                    className="h-8 text-xs"
+                                                    required
+                                                />
+                                                {editErrors.satuan && <p className="text-destructive text-[11px]">{editErrors.satuan}</p>}
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="edit_tahun" className="text-xs font-medium">
+                                                    Tahun Anggaran <span className="text-destructive">*</span>
+                                                </Label>
+                                                <Input
+                                                    id="edit_tahun"
+                                                    type="number"
+                                                    value={editData.tahun}
+                                                    onChange={(e) => setEditData('tahun', parseInt(e.target.value) || 2026)}
+                                                    className="h-8 text-xs font-mono"
+                                                    required
+                                                />
+                                                {editErrors.tahun && <p className="text-destructive text-[11px]">{editErrors.tahun}</p>}
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="edit_batas_tarif" className="text-xs font-medium">
+                                                Batas Tarif Maksimal (Rp) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <Input
+                                                id="edit_batas_tarif"
+                                                type="number"
+                                                placeholder="Contoh: 900000"
+                                                value={editData.batas_tarif}
+                                                onChange={(e) => setEditData('batas_tarif', e.target.value)}
+                                                className="h-8 text-xs font-mono"
+                                                required
+                                            />
+                                            {editErrors.batas_tarif && <p className="text-destructive text-[11px]">{editErrors.batas_tarif}</p>}
+                                        </div>
                                     </div>
 
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="edit_tahun" className="text-xs font-medium">
-                                            Tahun Anggaran <span className="text-destructive">*</span>
-                                        </Label>
-                                        <Input
-                                            id="edit_tahun"
-                                            type="number"
-                                            value={editData.tahun}
-                                            onChange={(e) => setEditData('tahun', parseInt(e.target.value) || 2026)}
-                                            className="h-8 text-xs font-mono"
-                                            required
-                                        />
-                                        {editErrors.tahun && <p className="text-destructive text-[11px]">{editErrors.tahun}</p>}
+                                    <DialogFooter className="gap-2 border-t pt-3">
+                                        <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setIsEditOpen(false)}>
+                                            Batal
+                                        </Button>
+                                        <Button type="submit" disabled={editProcessing} size="sm" className="h-8 gap-1 text-xs shadow-xs font-semibold">
+                                            {editProcessing ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                        </Button>
+                                    </DialogFooter>
+                                </form>
+                            </DialogContent>
+                        </Dialog>
+
+                        {/* Delete Confirmation Dialog */}
+                        <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+                            <DialogContent className="max-w-md rounded-xl">
+                                <DialogHeader className="border-b pb-3">
+                                    <div className="flex items-center gap-2.5 text-destructive">
+                                        <div className="p-2 rounded-lg bg-destructive/10 text-destructive">
+                                            <AlertTriangle className="size-5" />
+                                        </div>
+                                        <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
+                                            Hapus Standar Biaya Masukan
+                                        </DialogTitle>
                                     </div>
-                                </div>
+                                    <DialogDescription className="text-muted-foreground text-xs mt-2">
+                                        Tindakan ini akan menghapus acuan standar tarif belanja dari katalog SBM sistem SAK ITK.
+                                    </DialogDescription>
+                                </DialogHeader>
 
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="edit_batas_tarif" className="text-xs font-medium">
-                                        Batas Tarif Maksimal (Rp) <span className="text-destructive">*</span>
-                                    </Label>
-                                    <Input
-                                        id="edit_batas_tarif"
-                                        type="number"
-                                        placeholder="Contoh: 900000"
-                                        value={editData.batas_tarif}
-                                        onChange={(e) => setEditData('batas_tarif', e.target.value)}
-                                        className="h-8 text-xs font-mono"
-                                        required
-                                    />
-                                    {editErrors.batas_tarif && <p className="text-destructive text-[11px]">{editErrors.batas_tarif}</p>}
-                                </div>
-                            </div>
+                                {deletingItem && (
+                                    <div className="p-3.5 my-3 rounded-lg border bg-muted/30 text-xs space-y-1.5">
+                                        <div className="font-semibold text-foreground text-sm">
+                                            {deletingItem.uraian_belanja}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                                            <span className="bg-muted px-2 py-0.5 rounded text-[11px] font-medium">{deletingItem.kategori}</span>
+                                            <span>&bull;</span>
+                                            <span>Satuan: <strong className="text-foreground">{deletingItem.satuan}</strong></span>
+                                            <span>&bull;</span>
+                                            <span>Plafon: <strong className="text-primary font-mono">{formatCurrency(deletingItem.batas_tarif)}</strong></span>
+                                        </div>
+                                    </div>
+                                )}
 
-                            <DialogFooter className="gap-2 border-t pt-3">
-                                <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setIsEditOpen(false)}>
-                                    Batal
-                                </Button>
-                                <Button type="submit" disabled={editProcessing} size="sm" className="h-8 gap-1 text-xs shadow-xs font-semibold">
-                                    {editProcessing ? 'Menyimpan...' : 'Simpan Perubahan'}
-                                </Button>
-                            </DialogFooter>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-
-                {/* Delete Confirmation Dialog */}
-                <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-                    <DialogContent className="max-w-md rounded-xl">
-                        <DialogHeader className="border-b pb-3">
-                            <div className="flex items-center gap-2.5 text-destructive">
-                                <div className="p-2 rounded-lg bg-destructive/10 text-destructive">
-                                    <AlertTriangle className="size-5" />
-                                </div>
-                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
-                                    Hapus Standar Biaya Masukan
-                                </DialogTitle>
-                            </div>
-                            <DialogDescription className="text-muted-foreground text-xs mt-2">
-                                Tindakan ini akan menghapus acuan standar tarif belanja dari katalog SBM sistem SAK ITK.
-                            </DialogDescription>
-                        </DialogHeader>
-
-                        {deletingItem && (
-                            <div className="p-3.5 my-3 rounded-lg border bg-muted/30 text-xs space-y-1.5">
-                                <div className="font-semibold text-foreground text-sm">
-                                    {deletingItem.uraian_belanja}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-                                    <span className="bg-muted px-2 py-0.5 rounded text-[11px] font-medium">{deletingItem.kategori}</span>
-                                    <span>&bull;</span>
-                                    <span>Satuan: <strong className="text-foreground">{deletingItem.satuan}</strong></span>
-                                    <span>&bull;</span>
-                                    <span>Plafon: <strong className="text-primary font-mono">{formatCurrency(deletingItem.batas_tarif)}</strong></span>
-                                </div>
-                            </div>
-                        )}
-
-                        <DialogFooter className="gap-2 border-t pt-3">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs"
-                                onClick={() => setIsDeleteOpen(false)}
-                            >
-                                Batal
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="destructive"
-                                size="sm"
-                                disabled={isDeleting}
-                                className="h-8 gap-1.5 text-xs shadow-xs font-semibold"
-                                onClick={handleConfirmDelete}
-                            >
-                                <Trash2 className="size-3.5" />
-                                <span>{isDeleting ? 'Menghapus...' : 'Ya, Hapus SBM'}</span>
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                                <DialogFooter className="gap-2 border-t pt-3">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8 text-xs"
+                                        onClick={() => setIsDeleteOpen(false)}
+                                    >
+                                        Batal
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="destructive"
+                                        size="sm"
+                                        disabled={isDeleting}
+                                        className="h-8 gap-1.5 text-xs shadow-xs font-semibold"
+                                        onClick={handleConfirmDelete}
+                                    >
+                                        <Trash2 className="size-3.5" />
+                                        <span>{isDeleting ? 'Menghapus...' : 'Ya, Hapus SBM'}</span>
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </>
+                )}
             </div>
         </AppLayout>
     );

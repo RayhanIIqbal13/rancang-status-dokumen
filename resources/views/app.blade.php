@@ -5,6 +5,29 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
 
         <title inertia>{{ config('app.name', 'Laravel') }}</title>
+        <script>
+            (function() {
+                try {
+                    var appearance = localStorage.getItem('appearance');
+                    if (!appearance) {
+                        var prefs = localStorage.getItem('dashboard_preferences');
+                        if (prefs) {
+                            var parsed = JSON.parse(prefs);
+                            appearance = parsed.themeMode;
+                        }
+                    }
+                    var isDark = appearance === 'dark' || (
+                        (!appearance || appearance === 'system') &&
+                        window.matchMedia('(prefers-color-scheme: dark)').matches
+                    );
+                    if (isDark) {
+                        document.documentElement.classList.add('dark');
+                    } else {
+                        document.documentElement.classList.remove('dark');
+                    }
+                } catch (e) {}
+            })();
+        </script>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=7">
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=7">
         <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=7">

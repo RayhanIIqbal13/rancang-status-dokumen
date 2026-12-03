@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
+use App\Models\DokumenPengajuan;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,6 +54,7 @@ class PenggunaController extends Controller
                 'role' => $request->query('role', 'all'),
             ],
             'stats' => $stats,
+            'unitsList' => DokumenPengajuan::UNITS,
         ]);
     }
 

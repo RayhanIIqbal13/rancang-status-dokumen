@@ -52,6 +52,12 @@ class StandarBiayaController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        abort_unless(
+            $request->user()->isStafKeuangan() || $request->user()->isAdmin(),
+            403,
+            'Hanya Staf Keuangan dan Administrator yang dapat menambah Standar Biaya Masukan.'
+        );
+
         $validated = $request->validate([
             'kategori' => ['required', 'string', 'max:100'],
             'uraian_belanja' => ['required', 'string', 'max:255'],
@@ -70,6 +76,12 @@ class StandarBiayaController extends Controller
      */
     public function update(Request $request, StandarBiaya $standarBiaya): RedirectResponse
     {
+        abort_unless(
+            $request->user()->isStafKeuangan() || $request->user()->isAdmin(),
+            403,
+            'Hanya Staf Keuangan dan Administrator yang dapat memperbarui Standar Biaya Masukan.'
+        );
+
         $validated = $request->validate([
             'kategori' => ['required', 'string', 'max:100'],
             'uraian_belanja' => ['required', 'string', 'max:255'],
@@ -86,8 +98,14 @@ class StandarBiayaController extends Controller
     /**
      * Remove the specified SBM item.
      */
-    public function destroy(StandarBiaya $standarBiaya): RedirectResponse
+    public function destroy(Request $request, StandarBiaya $standarBiaya): RedirectResponse
     {
+        abort_unless(
+            $request->user()->isStafKeuangan() || $request->user()->isAdmin(),
+            403,
+            'Hanya Staf Keuangan dan Administrator yang dapat menghapus Standar Biaya Masukan.'
+        );
+
         $standarBiaya->delete();
 
         return back()->with('success', 'Standar Biaya Masukan berhasil dihapus.');

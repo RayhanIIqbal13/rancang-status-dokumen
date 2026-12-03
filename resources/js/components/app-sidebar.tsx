@@ -22,14 +22,11 @@ import {
     BarChart3,
     CheckSquare,
     FileText,
-    GitCommitHorizontal,
-    Landmark,
     LayoutGrid,
-    Mail,
     Plus,
-    Receipt,
     Scale,
     Users,
+    Wallet,
 } from 'lucide-react';
 import * as React from 'react';
 
@@ -37,6 +34,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const page = usePage<SharedData>();
     const currentUrl = page.url;
     const userRole = page.props.auth?.user?.role;
+    const canCreate = userRole !== 'staf_keuangan' && userRole !== 'pimpinan';
     const { preferences } = usePreferences();
     const { isMobile, setOpenMobile } = useSidebar();
 
@@ -59,43 +57,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     icon: LayoutGrid,
                     active: currentUrl === '/dashboard',
                 },
-                {
-                    title: 'Status Tracking',
-                    url: '/status-tracking',
-                    icon: GitCommitHorizontal,
-                    active: currentUrl.startsWith('/status-tracking'),
-                    badge: '8 Tahap',
-                },
-                {
-                    title: 'Verifikasi Dokumen',
-                    url: '/verifikasi-dokumen',
-                    icon: CheckSquare,
-                    active: currentUrl.startsWith('/verifikasi-dokumen'),
-                    show: userRole === 'admin' || userRole === 'staf_keuangan' || userRole === 'pimpinan',
-                    badge: userRole === 'staf_keuangan' ? 'Tendik' : 'Admin',
-                },
             ],
         },
         {
             label: 'Layanan & SPJ',
             items: [
                 {
-                    title: 'Dokumen Pengajuan',
-                    url: '/dokumen-pengajuan',
-                    icon: FileText,
-                    active: currentUrl.startsWith('/dokumen-pengajuan') && !currentUrl.includes('/create'),
-                },
-                {
-                    title: 'Realisasi Anggaran',
-                    url: '/realisasi-anggaran',
-                    icon: Landmark,
-                    active: currentUrl.startsWith('/realisasi-anggaran'),
-                },
-                {
-                    title: 'Bukti Pengeluaran',
-                    url: '/bukti-pengeluaran',
-                    icon: Receipt,
-                    active: currentUrl.startsWith('/bukti-pengeluaran'),
+                    title: (userRole === 'pimpinan' || userRole === 'staf_keuangan' || userRole === 'admin') ? 'Verifikasi Dokumen' : 'Dokumen Pengajuan',
+                    url: (userRole === 'pimpinan' || userRole === 'staf_keuangan' || userRole === 'admin') ? '/verifikasi-dokumen' : '/dokumen-pengajuan',
+                    icon: (userRole === 'pimpinan' || userRole === 'staf_keuangan' || userRole === 'admin') ? CheckSquare : FileText,
+                    active: (currentUrl.startsWith('/dokumen-pengajuan') && !currentUrl.includes('/create')) || currentUrl.startsWith('/verifikasi-dokumen'),
                 },
                 {
                     title: 'Standar Biaya (SBM)',
@@ -103,6 +74,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     icon: Scale,
                     active: currentUrl.startsWith('/standar-biaya'),
                     badge: '2026',
+                },
+                {
+                    title: 'Pagu Anggaran Unit',
+                    url: '/pagu-unit',
+                    icon: Wallet,
+                    active: currentUrl.startsWith('/pagu-unit'),
+                    badge: 'Prodi',
                 },
             ],
         },
@@ -113,7 +91,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     title: 'Laporan Keuangan',
                     url: '/laporan',
                     icon: BarChart3,
-                    active: currentUrl.startsWith('/laporan'),
+                    active: currentUrl.startsWith('/laporan') || currentUrl.startsWith('/realisasi-anggaran') || currentUrl.startsWith('/bukti-pengeluaran'),
                 },
                 {
                     title: 'Data Pengguna',
@@ -151,36 +129,38 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
             <SidebarContent>
                 {/* Quick Action Group */}
-                <SidebarGroup className="pt-0">
-                    <SidebarGroupContent className="flex flex-col gap-2">
-                        <SidebarMenu>
-                            <SidebarMenuItem className="flex items-center gap-2">
-                                <SidebarMenuButton
-                                    asChild
-                                    tooltip="Ajukan Dokumen"
-                                    className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground font-medium rounded-lg"
-                                >
-                                    <Link href="/dokumen-pengajuan/create" onClick={closeMobileSidebar}>
-                                        <Plus className="size-4 shrink-0" />
-                                        <span>Ajukan Dokumen</span>
-                                    </Link>
-                                </SidebarMenuButton>
-                                <Button
-                                    size="icon"
-                                    className="h-9 w-9 shrink-0 group-data-[collapsible=icon]:hidden rounded-lg border-border"
-                                    variant="outline"
-                                    asChild
-                                    title="Semua Dokumen"
-                                >
-                                    <Link href="/dokumen-pengajuan" onClick={closeMobileSidebar}>
-                                        <Mail className="size-4 text-muted-foreground" />
-                                        <span className="sr-only">Semua Dokumen</span>
-                                    </Link>
-                                </Button>
-                            </SidebarMenuItem>
-                        </SidebarMenu>
-                    </SidebarGroupContent>
-                </SidebarGroup>
+                {canCreate && (
+                    <SidebarGroup className="pt-0">
+                        <SidebarGroupContent className="flex flex-col gap-2">
+                            <SidebarMenu>
+                                <SidebarMenuItem className="flex items-center gap-2">
+                                    <SidebarMenuButton
+                                        asChild
+                                        tooltip="Ajukan Dokumen"
+                                        className="min-w-8 bg-primary text-primary-foreground duration-200 ease-linear hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground font-medium rounded-lg"
+                                    >
+                                        <Link href="/dokumen-pengajuan/create" onClick={closeMobileSidebar}>
+                                            <Plus className="size-4 shrink-0" />
+                                            <span>Ajukan Dokumen</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                    <Button
+                                        size="icon"
+                                        className="h-9 w-9 shrink-0 group-data-[collapsible=icon]:hidden rounded-lg border-border"
+                                        variant="outline"
+                                        asChild
+                                        title="Semua Dokumen"
+                                    >
+                                        <Link href="/dokumen-pengajuan" onClick={closeMobileSidebar}>
+                                            <FileText className="size-4 text-muted-foreground" />
+                                            <span className="sr-only">Semua Dokumen</span>
+                                        </Link>
+                                    </Button>
+                                </SidebarMenuItem>
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </SidebarGroup>
+                )}
 
                 {/* Nav Groups */}
                 {navGroups.map((group) => {

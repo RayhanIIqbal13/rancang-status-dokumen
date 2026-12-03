@@ -301,6 +301,17 @@ export default function VerifikasiIndex({ documents, filters, stats, stages }: V
                             >
                                 Verifikasi SPJ
                             </button>
+                            <button
+                                type="button"
+                                onClick={() => handleStatusFilter('Diteruskan ke PPK')}
+                                className={`rounded-4xl px-2.5 py-1 text-xs font-medium transition-colors ${
+                                    filters.status === 'Diteruskan ke PPK'
+                                        ? 'bg-primary text-primary-foreground shadow-xs'
+                                        : 'bg-muted/70 text-muted-foreground hover:bg-muted'
+                                }`}
+                            >
+                                Diteruskan ke PPK
+                            </button>
                         </div>
                     </div>
 

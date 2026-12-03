@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
     CheckSquare,
@@ -49,6 +49,9 @@ interface SearchCommandDialogProps {
 }
 
 export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogProps) {
+    const { auth } = usePage<{ auth: { user?: { role: string } } }>().props;
+    const canCreate = auth?.user?.role !== 'staf_keuangan' && auth?.user?.role !== 'pimpinan';
+
     const [query, setQuery] = useState('');
     const [documents, setDocuments] = useState<DocumentResult[]>([]);
     const [sbmList, setSbmList] = useState<SbmResult[]>([]);
@@ -132,16 +135,20 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
     // Quick Actions
     const quickActions = useMemo(
         () => [
-            {
-                title: 'Buat Usulan Proposal Baru',
-                subtitle: 'Daftarkan kegiatan baru dengan rincian anggaran',
-                action: () => {
-                    onOpenChange(false);
-                    router.visit('/dokumen-pengajuan/create');
-                },
-                icon: PlusCircle,
-                category: 'Tindakan Cepat',
-            },
+            ...(canCreate
+                ? [
+                      {
+                          title: 'Buat Usulan Proposal Baru',
+                          subtitle: 'Daftarkan kegiatan baru dengan rincian anggaran',
+                          action: () => {
+                              onOpenChange(false);
+                              router.visit('/dokumen-pengajuan/create');
+                          },
+                          icon: PlusCircle,
+                          category: 'Tindakan Cepat',
+                      },
+                  ]
+                : []),
             {
                 title: 'Ganti Mode Tampilan (Light / Dark)',
                 subtitle: 'Alihkan kontras antarmuka sistem',
@@ -160,7 +167,7 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
                 category: 'Tindakan Cepat',
             },
         ],
-        [onOpenChange],
+        [onOpenChange, canCreate],
     );
 
     // Filter static dashboards and actions by query
@@ -293,6 +300,8 @@ export function SearchCommandDialog({ open, onOpenChange }: SearchCommandDialogP
                 return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900';
             case 'SPJ Diterima & Diverifikasi':
                 return 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-900';
+            case 'Diteruskan ke PPK':
+                return 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-200 dark:border-cyan-900';
             case 'Diproses di SAKTI':
                 return 'bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-900';
             case 'Dana Cair':

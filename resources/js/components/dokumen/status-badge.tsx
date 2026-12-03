@@ -1,6 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { DocumentStatusType } from '@/types';
-import { AlertTriangle, CheckCircle2, Clock, FileCheck, FileSearch, Landmark, Send, Sparkles } from 'lucide-react';
+import { AlertTriangle, Building2, CheckCircle2, Clock, FileCheck, FileSearch, Landmark, Send, Sparkles, XCircle } from 'lucide-react';
 
 interface StatusBadgeProps {
     status: DocumentStatusType | string;
@@ -89,6 +89,17 @@ export function StatusBadge({ status, size = 'md', showIcon = true, className = 
                 </Badge>
             );
 
+        case 'Diteruskan ke PPK':
+            return (
+                <Badge
+                    variant="outline"
+                    className={`border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300 ${sizeClasses[size]} ${className}`}
+                >
+                    {showIcon && <Building2 className={iconSize[size]} />}
+                    <span>Diteruskan ke PPK</span>
+                </Badge>
+            );
+
         case 'Diproses di SAKTI':
             return (
                 <Badge
@@ -107,6 +118,17 @@ export function StatusBadge({ status, size = 'md', showIcon = true, className = 
                 >
                     {showIcon && <CheckCircle2 className={iconSize[size]} />}
                     <span>Dana Cair (Selesai)</span>
+                </Badge>
+            );
+
+        case 'Ditolak':
+            return (
+                <Badge
+                    variant="destructive"
+                    className={`border-rose-400 bg-rose-700 text-white shadow-xs hover:bg-rose-800 dark:bg-rose-700 dark:text-white ${sizeClasses[size]} ${className}`}
+                >
+                    {showIcon && <XCircle className={iconSize[size]} />}
+                    <span>Ditolak</span>
                 </Badge>
             );
 

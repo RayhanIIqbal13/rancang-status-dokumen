@@ -1,19 +1,33 @@
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DatePickerInput } from '@/components/ui/date-picker-input';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DEFAULT_KODE_AKUN, KODE_AKUN_GROUPS, KODE_AKUN_LIST } from '@/constants/kode-akun';
+import { FSTI_UNITS_STRUCTURE, PROPOSAL_UNITS } from '@/constants/units';
 import AppLayout from '@/layouts/app-layout';
-import { BreadcrumbItem, StandarBiaya } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { BreadcrumbItem, StandarBiaya, User } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import {
+    AlertCircle,
     AlertTriangle,
     ArrowLeft,
     CheckCircle2,
     FileSpreadsheet,
     FileText,
     FileUp,
+    Image,
     Info,
+    Paperclip,
     Plus,
     RotateCcw,
     Scale,
@@ -25,8 +39,10 @@ import {
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 
 interface CreateProps {
-    budgetTypes: string[];
+    budgetTypes?: string[];
     standarBiayaList?: StandarBiaya[];
+    unitsList?: string[];
+    ikuList?: string[];
 }
 
 export interface RABItemForm {
@@ -230,32 +246,73 @@ const isOrangJam = (satuanStr?: string) => {
 export default function DokumenCreate({
     budgetTypes: initialBudgetTypes,
     standarBiayaList = [],
+    unitsList,
+    ikuList,
 }: CreateProps) {
+    const page = usePage<{ auth: { user: User } }>();
+    const authUser = page.props.auth?.user;
+
+    const rawUnits = unitsList && unitsList.length > 0 ? unitsList : PROPOSAL_UNITS;
+    const defaultUnits = rawUnits.filter(
+        (u) =>
+            u !== 'Biro Perencanaan dan Keuangan ITK' &&
+            u !== 'Subbag Keuangan & Verifikasi FSTI ITK' &&
+            u !== 'Dekanat FSTI ITK'
+    );
+
+    const defaultIKU = ikuList && ikuList.length > 0 ? ikuList : [
+        'IKU 1: Lulusan Mendapat Pekerjaan yang Layak',
+        'IKU 2: Mahasiswa Mendapat Pengalaman di Luar Kampus',
+        'IKU 3: Dosen Berkegiatan di Luar Kampus',
+        'IKU 4: Praktisi Mengajar di Dalam Kampus / Kualifikasi Dosen',
+        'IKU 5: Hasil Riset & Pengabdian Masyarakat Diterapkan',
+        'IKU 6: Program Studi Bekerjasama dengan Mitra Kelas Dunia',
+        'IKU 7: Kelas Kolaboratif dan Partisipatif',
+        'IKU 8: Program Studi Terakreditasi Internasional / Unggul',
+    ];
+
+    const initialUnit = authUser?.unit && defaultUnits.includes(authUser.unit)
+        ? authUser.unit
+        : (defaultUnits.find((u) => u.includes('Sistem Informasi')) || defaultUnits[0]);
+
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const [fileError, setFileError] = useState<string | null>(null);
+
+    const filePendukungInputRef = useRef<HTMLInputElement | null>(null);
+    const [isDraggingPendukung, setIsDraggingPendukung] = useState(false);
+    const [filePendukungError, setFilePendukungError] = useState<string | null>(null);
+
     const [rabItems, setRabItems] = useState<RABItemForm[]>(TEMPLATE_SEMINAR);
+    const [showSbmWarningDialog, setShowSbmWarningDialog] = useState(false);
+    const [dateWarning, setDateWarning] = useState<string | null>(null);
+
+    const todayDate = useMemo(() => {
+        return new Date().toISOString().split('T')[0];
+    }, []);
 
     const budgetTypes =
         initialBudgetTypes && initialBudgetTypes.length > 0
             ? initialBudgetTypes
-            : [
-                  'PNBP Fakultas (RAB Mahasiswa/Fakultas)',
-                  'BOPTN (Bantuan Operasional PTN)',
-                  'RKA-K/L Universitas',
-                  'Hibah Pengabdian Masyarakat',
-                  'Dana Riset & Publikasi',
-                  'Kegiatan Kemahasiswaan (FSTI ITK)',
-              ];
+            : defaultUnits;
 
     const { data, setData, post, processing, errors } = useForm({
         nama_kegiatan: '',
-        jenis_anggaran: budgetTypes[0],
+        unit_pengusul: initialUnit,
+        kode_akun: DEFAULT_KODE_AKUN,
+        iku_target: defaultIKU[0],
+        jenis_anggaran: initialUnit,
         uraian: '',
         tgl_pelaksanaan: '',
         total_usulan: '',
         rab_items: [] as any[],
         file_proposal: null as File | null,
+        file_pendukung: null as File | null,
     });
+
+    const selectedAkun = useMemo(() => {
+        return KODE_AKUN_LIST.find((a) => a.fullLabel === data.kode_akun || a.code === data.kode_akun) || KODE_AKUN_LIST[3];
+    }, [data.kode_akun]);
 
     const formatCurrency = (val: string | number) => {
         if (!val) return 'Rp 0';
@@ -398,8 +455,91 @@ export default function DokumenCreate({
         setRabItems((prev) => prev.filter((item) => item.id !== id));
     };
 
+    const validateAndSetPdfFile = (file: File) => {
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            setFileError(
+                `Format berkas tidak valid! Berkas KAK/TOR/Proposal Kegiatan wajib berformat PDF (.pdf). Berkas "${file.name}" tidak dapat diproses.`
+            );
+            setData('file_proposal', null);
+            if (fileInputRef.current) {
+                fileInputRef.current.value = '';
+            }
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            setFileError('Ukuran berkas proposal melebihi batas maksimal 10 MB.');
+            setData('file_proposal', null);
+            return;
+        }
+
+        setFileError(null);
+        setData('file_proposal', file);
+    };
+
+    const validateAndSetPendukungFile = (file: File) => {
+        const validExtensions = ['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv'];
+        const fileNameLower = file.name.toLowerCase();
+        const isValid = validExtensions.some((ext) => fileNameLower.endsWith(ext));
+
+        if (!isValid) {
+            setFilePendukungError(
+                `Format berkas tidak valid! Berkas pendukung hanya mendukung format PDF, dokumen (DOC, DOCX), atau spreadsheet (XLS, XLSX, CSV). Format gambar dan ZIP tidak diperkenankan. Berkas "${file.name}" tidak dapat diproses.`
+            );
+            setData('file_pendukung', null);
+            if (filePendukungInputRef.current) {
+                filePendukungInputRef.current.value = '';
+            }
+            return;
+        }
+
+        if (file.size > 10 * 1024 * 1024) {
+            setFilePendukungError('Ukuran berkas dokumen pendukung melebihi batas maksimal 10 MB.');
+            setData('file_pendukung', null);
+            return;
+        }
+
+        setFilePendukungError(null);
+        setData('file_pendukung', file);
+    };
+
+    const handleDateChange = (val: string) => {
+        setData('tgl_pelaksanaan', val);
+        if (val && val > todayDate) {
+            setDateWarning('Tanggal pelaksanaan hanya bisa tanggal mundur (hari ini atau tanggal sebelumnya). Tidak boleh memilih tanggal di masa depan.');
+        } else {
+            setDateWarning(null);
+        }
+    };
+
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (!data.tgl_pelaksanaan) {
+            alert('Tanggal pelaksanaan kegiatan wajib ditentukan.');
+            return;
+        }
+
+        if (data.tgl_pelaksanaan > todayDate) {
+            alert('Tanggal pelaksanaan hanya boleh tanggal mundur (hari ini atau tanggal sebelumnya). Tidak diperkenankan memilih tanggal di masa depan.');
+            return;
+        }
+
+        if (itemsExceeding.length > 0) {
+            setShowSbmWarningDialog(true);
+            return;
+        }
+
+        executeSubmit();
+    };
+
+    const executeSubmit = () => {
+        if (itemsExceeding.length > 0) {
+            setShowSbmWarningDialog(true);
+            return;
+        }
+        setShowSbmWarningDialog(false);
         post(route('dokumen-pengajuan.store'), {
             forceFormData: true,
         });
@@ -409,36 +549,69 @@ export default function DokumenCreate({
         e.preventDefault();
         setIsDragging(false);
         if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-            setData('file_proposal', e.dataTransfer.files[0]);
+            validateAndSetPdfFile(e.dataTransfer.files[0]);
         }
     };
 
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
-            setData('file_proposal', e.target.files[0]);
+            validateAndSetPdfFile(e.target.files[0]);
         }
     };
 
     const removeFile = () => {
         setData('file_proposal', null);
+        setFileError(null);
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
     };
 
+    const handlePendukungDrop = (e: React.DragEvent<HTMLDivElement>) => {
+        e.preventDefault();
+        setIsDraggingPendukung(false);
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            validateAndSetPendukungFile(e.dataTransfer.files[0]);
+        }
+    };
+
+    const handlePendukungSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files[0]) {
+            validateAndSetPendukungFile(e.target.files[0]);
+        }
+    };
+
+    const removeFilePendukung = () => {
+        setData('file_pendukung', null);
+        setFilePendukungError(null);
+        if (filePendukungInputRef.current) {
+            filePendukungInputRef.current.value = '';
+        }
+    };
+
     const handleResetForm = () => {
         setRabItems(TEMPLATE_SEMINAR);
+        setDateWarning(null);
+        setFileError(null);
+        setFilePendukungError(null);
         setData({
             nama_kegiatan: '',
-            jenis_anggaran: budgetTypes[0],
+            unit_pengusul: initialUnit,
+            kode_akun: DEFAULT_KODE_AKUN,
+            iku_target: defaultIKU[0],
+            jenis_anggaran: initialUnit,
             uraian: '',
             tgl_pelaksanaan: '',
             total_usulan: '',
             rab_items: [],
             file_proposal: null,
+            file_pendukung: null,
         });
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
+        }
+        if (filePendukungInputRef.current) {
+            filePendukungInputRef.current.value = '';
         }
     };
 
@@ -494,10 +667,28 @@ export default function DokumenCreate({
                             form="dokumen-create-form"
                             size="sm"
                             disabled={processing}
-                            className="h-8 gap-1.5 text-xs shadow-xs font-semibold"
+                            className={`h-8 gap-1.5 text-xs shadow-xs font-semibold ${
+                                itemsExceeding.length > 0
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white ring-2 ring-rose-500/20'
+                                    : ''
+                            }`}
+                            title={
+                                itemsExceeding.length > 0
+                                    ? `${itemsExceeding.length} item belanja melebihi pagu SBM. Wajib direvisi sebelum kirim.`
+                                    : 'Kirim Usulan & Berkas'
+                            }
                         >
-                            <Send className="size-3.5" />
-                            <span>{processing ? 'Mengunggah...' : 'Kirim Usulan & Berkas'}</span>
+                            {itemsExceeding.length > 0 ? (
+                                <>
+                                    <AlertTriangle className="size-3.5" />
+                                    <span>Revisi SBM Dulu ({itemsExceeding.length})</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Send className="size-3.5" />
+                                    <span>{processing ? 'Mengunggah...' : 'Kirim Usulan & Berkas'}</span>
+                                </>
+                            )}
                         </Button>
                     </div>
                 </div>
@@ -521,14 +712,14 @@ export default function DokumenCreate({
                 <form id="dokumen-create-form" onSubmit={submit} className="flex flex-col gap-6">
                     {/* Top Row: Section 1 (2 cols) & Summary/Checklist (1 col) */}
                     <div className="grid gap-5 lg:grid-cols-3">
-                        {/* Section 1: Informasi Kegiatan & Sumber Dana */}
+                        {/* Section 1: Informasi Kegiatan & Unit Pengusul */}
                         <div className="space-y-5 lg:col-span-2">
                             <div className="bg-card space-y-4 rounded-xl border p-5 shadow-2xs">
                                 <div className="border-b pb-3">
                                     <h2 className="text-foreground text-sm font-semibold tracking-tight">
-                                        1. Informasi Kegiatan & Sumber Dana
+                                        1. Informasi Kegiatan & Unit Pengusul
                                     </h2>
-                                    <p className="text-muted-foreground mt-0.5 text-xs">Identitas kegiatan dan tanggal pelaksanaan</p>
+                                    <p className="text-muted-foreground mt-0.5 text-xs">Identitas kegiatan, Program Studi pengusul, dan target IKU</p>
                                 </div>
 
                                 {/* Nama Kegiatan */}
@@ -548,41 +739,133 @@ export default function DokumenCreate({
                                 </div>
 
                                 <div className="grid gap-4 sm:grid-cols-2">
-                                    {/* Jenis Anggaran */}
+                                    {/* Unit / Program Studi Pengusul */}
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="jenis_anggaran" className="text-xs font-medium">
-                                            Mata Anggaran / Sumber Pendanaan <span className="text-destructive">*</span>
+                                        <Label htmlFor="unit_pengusul" className="text-xs font-medium">
+                                            Unit / Program Studi Pengusul <span className="text-destructive">*</span>
                                         </Label>
-                                        <Select value={data.jenis_anggaran} onValueChange={(val) => setData('jenis_anggaran', val)}>
-                                            <SelectTrigger id="jenis_anggaran" className="h-8 text-xs">
-                                                <SelectValue placeholder="Pilih jenis anggaran" />
+                                        <Select
+                                            value={data.unit_pengusul}
+                                            onValueChange={(val) => {
+                                                setData((prev) => ({
+                                                    ...prev,
+                                                    unit_pengusul: val,
+                                                    jenis_anggaran: val,
+                                                }));
+                                            }}
+                                        >
+                                            <SelectTrigger id="unit_pengusul" className="h-8 text-xs">
+                                                <SelectValue placeholder="Pilih Program Studi / Unit" />
+                                            </SelectTrigger>
+                                            <SelectContent className="max-h-72">
+                                                {FSTI_UNITS_STRUCTURE.map((group) => (
+                                                    <SelectGroup key={group.group}>
+                                                        <SelectLabel className="text-[11px] font-bold text-primary">{group.group}</SelectLabel>
+                                                        {group.units.map((u) => (
+                                                            <SelectItem key={u.name} value={u.name} className="text-xs">
+                                                                <span>{u.name}</span>
+                                                                {u.desc && <span className="text-muted-foreground ml-1.5 font-normal">({u.desc})</span>}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectGroup>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {errors.unit_pengusul && <p className="text-destructive text-[11px]">{errors.unit_pengusul}</p>}
+                                    </div>
+
+                                    {/* Tanggal Pelaksanaan (Hanya Tanggal Mundur / Sebelumnya) */}
+                                    <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="tgl_pelaksanaan" className="text-xs font-medium">
+                                                Tanggal Pelaksanaan <span className="text-destructive">*</span>
+                                            </Label>
+                                            <span className="text-[10px] text-muted-foreground">Maks. Hari Ini (Hanya Tanggal Mundur)</span>
+                                        </div>
+                                        <DatePickerInput
+                                            id="tgl_pelaksanaan"
+                                            value={data.tgl_pelaksanaan}
+                                            onChange={handleDateChange}
+                                            max={todayDate}
+                                            placeholder="YYYY-MM-DD atau pilih dari kalender"
+                                            required
+                                        />
+                                        {dateWarning && (
+                                            <p className="text-rose-600 dark:text-rose-400 text-[11px] font-semibold flex items-center gap-1 mt-1">
+                                                <AlertCircle className="size-3 shrink-0" />
+                                                <span>{dateWarning}</span>
+                                            </p>
+                                        )}
+                                        {errors.tgl_pelaksanaan && <p className="text-destructive text-[11px]">{errors.tgl_pelaksanaan}</p>}
+                                    </div>
+                                </div>
+
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    {/* Target IKU */}
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="iku_target" className="text-xs font-medium">
+                                            Indikator Kinerja Utama (IKU) yang Didukung
+                                        </Label>
+                                        <Select value={data.iku_target} onValueChange={(val) => setData('iku_target', val)}>
+                                            <SelectTrigger id="iku_target" className="h-8 text-xs">
+                                                <SelectValue placeholder="Pilih Target IKU" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {budgetTypes.map((type) => (
-                                                    <SelectItem key={type} value={type} className="text-xs">
-                                                        {type}
+                                                {defaultIKU.map((iku) => (
+                                                    <SelectItem key={iku} value={iku} className="text-xs">
+                                                        {iku}
                                                     </SelectItem>
                                                 ))}
                                             </SelectContent>
                                         </Select>
-                                        {errors.jenis_anggaran && <p className="text-destructive text-[11px]">{errors.jenis_anggaran}</p>}
+                                        {errors.iku_target && <p className="text-destructive text-[11px]">{errors.iku_target}</p>}
                                     </div>
 
-                                    {/* Tanggal Pelaksanaan */}
+                                    {/* Kode Akun Belanja (MAK DJPb / SAKTI Kemenkeu) */}
                                     <div className="space-y-1.5">
-                                        <Label htmlFor="tgl_pelaksanaan" className="text-xs font-medium">
-                                            Tanggal Pelaksanaan <span className="text-destructive">*</span>
-                                        </Label>
-                                        <DatePickerInput
-                                            id="tgl_pelaksanaan"
-                                            value={data.tgl_pelaksanaan}
-                                            onChange={(val) => setData('tgl_pelaksanaan', val)}
-                                            placeholder="YYYY-MM-DD atau pilih dari kalender"
-                                            required
-                                        />
-                                        {errors.tgl_pelaksanaan && <p className="text-destructive text-[11px]">{errors.tgl_pelaksanaan}</p>}
+                                        <div className="flex items-center justify-between">
+                                            <Label htmlFor="kode_akun" className="text-xs font-medium">
+                                                Kode Akun Belanja (MAK SAKTI) <span className="text-destructive">*</span>
+                                            </Label>
+                                            <span className="text-[10px] text-muted-foreground">Standar DJPb Kemenkeu</span>
+                                        </div>
+                                        <Select value={data.kode_akun} onValueChange={(val) => setData('kode_akun', val)}>
+                                            <SelectTrigger id="kode_akun" className="h-8 text-xs">
+                                                <SelectValue placeholder="Pilih Kode Akun (MAK)" />
+                                            </SelectTrigger>
+                                            <SelectContent className="max-h-72">
+                                                {KODE_AKUN_GROUPS.map((group) => (
+                                                    <SelectGroup key={group}>
+                                                        <SelectLabel className="text-[11px] font-bold text-primary">{group}</SelectLabel>
+                                                        {KODE_AKUN_LIST.filter((item) => item.group === group).map((item) => (
+                                                            <SelectItem key={item.code} value={item.fullLabel} className="text-xs">
+                                                                <span className="font-semibold">{item.code}</span> - {item.nama}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectGroup>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        {errors.kode_akun && <p className="text-destructive text-[11px]">{errors.kode_akun}</p>}
                                     </div>
                                 </div>
+
+                                {/* Penjelasan Panduan Penggunaan Kode Akun Berdasarkan DJPb */}
+                                {selectedAkun && (
+                                    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground flex items-start gap-2.5">
+                                        <Info className="size-4 text-primary shrink-0 mt-0.5" />
+                                        <div className="space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-bold text-foreground text-xs">{selectedAkun.fullLabel}</span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-medium">{selectedAkun.group}</span>
+                                            </div>
+                                            <p className="text-[11px] leading-relaxed text-foreground/80">{selectedAkun.deskripsi}</p>
+                                            <p className="text-[10px] text-primary/90 font-medium">
+                                                <strong>Contoh Realisasi Kegiatan:</strong> {selectedAkun.contoh}
+                                            </p>
+                                        </div>
+                                    </div>
+                                )}
 
                                 {/* Uraian Kegiatan */}
                                 <div className="space-y-1.5">
@@ -663,7 +946,7 @@ export default function DokumenCreate({
                     </div>
 
                     {/* Middle Row: Section 2: Interactive RAB & SBM Item Builder - FULL CONTAINER WIDTH */}
-                    <div className="w-full">
+                    <div id="section-rab" className="w-full scroll-mt-6">
                         <div className="bg-card space-y-4 rounded-xl border p-5 shadow-2xs">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b pb-3">
                                 <div>
@@ -846,15 +1129,17 @@ export default function DokumenCreate({
                                                         )}
                                                     </td>
 
-                                                    {/* Satuan */}
+                                                    {/* Satuan (Terkunci SBM / Non-editable) */}
                                                     <td className="py-2.5 px-3 text-center">
-                                                        <Input
-                                                            value={item.satuan}
-                                                            onChange={(e) => handleItemChange(item.id, 'satuan', e.target.value)}
-                                                            className="h-8 text-xs text-center text-muted-foreground px-2 w-full"
-                                                            placeholder="Satuan..."
-                                                        />
-                                                        <span className="text-[10px] text-transparent mt-0.5 select-none">-</span>
+                                                        <div className="flex flex-col items-center justify-center">
+                                                            <div
+                                                                className="h-8 px-2.5 w-full rounded-md border border-input/60 bg-muted/40 dark:bg-muted/20 flex items-center justify-center text-xs font-medium text-foreground select-none cursor-default shadow-2xs"
+                                                                title="Satuan otomatis terkunci sesuai acuan Standar Biaya Masukan (SBM) resmi dan tidak dapat diedit manual"
+                                                            >
+                                                                <span className="truncate">{item.satuan || '-'}</span>
+                                                            </div>
+                                                            <span className="text-[10px] text-transparent mt-0.5 select-none">-</span>
+                                                        </div>
                                                     </td>
 
                                                     {/* Harga Satuan */}
@@ -871,12 +1156,18 @@ export default function DokumenCreate({
                                                                 }
                                                             }}
                                                             className={`h-8 text-xs text-right font-mono px-2.5 w-full ${
-                                                                isExceeded ? 'border-rose-500 text-rose-600 focus-visible:ring-rose-500' : ''
+                                                                isExceeded ? 'border-rose-500 bg-rose-500/10 text-rose-600 font-bold focus-visible:ring-rose-500' : ''
                                                             }`}
                                                         />
                                                         {item.batasPaguSBM ? (
-                                                            <div className="text-[10px] text-muted-foreground text-right mt-1 font-mono">
-                                                                Pagu: Rp {item.batasPaguSBM.toLocaleString('id-ID')}
+                                                            <div
+                                                                className={`text-[10px] text-right mt-1 font-mono ${
+                                                                    isExceeded ? 'text-rose-600 font-bold' : 'text-muted-foreground'
+                                                                }`}
+                                                            >
+                                                                {isExceeded
+                                                                    ? `Pagu: Rp ${item.batasPaguSBM.toLocaleString('id-ID')} (Wajib direvisi)`
+                                                                    : `Pagu: Rp ${item.batasPaguSBM.toLocaleString('id-ID')}`}
                                                             </div>
                                                         ) : (
                                                             <span className="text-[10px] text-transparent mt-1 select-none block">-</span>
@@ -956,17 +1247,40 @@ export default function DokumenCreate({
 
                     {/* Bottom Row: Section 3 Upload (2 cols) & Alur 8 Tahap SOP Card (1 col) */}
                     <div className="grid gap-5 lg:grid-cols-3">
-                        <div className="lg:col-span-2">
+                        <div className="lg:col-span-2 space-y-4">
                             {/* Section 3: File Upload Card */}
-                            <div className="bg-card space-y-3 rounded-xl border p-5 shadow-2xs h-full flex flex-col justify-between">
-                                <div>
-                                    <div className="border-b pb-3">
-                                        <h2 className="text-foreground text-sm font-semibold tracking-tight">
-                                            3. Lampiran Berkas Proposal & Dokumen Pendukung
+                            <div className="bg-card space-y-4 rounded-xl border p-5 shadow-2xs">
+                                <div className="border-b pb-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="text-foreground text-sm font-semibold tracking-tight flex items-center gap-2">
+                                            <span>3. Lampiran Berkas Pengajuan</span>
+                                            <Badge variant="outline" className="text-[10px] font-semibold">2 Kategori Lampiran</Badge>
                                         </h2>
-                                        <p className="text-muted-foreground mt-0.5 text-xs">
-                                            Unggah naskah proposal resmi atau KAK berformat PDF (maksimal 25MB)
-                                        </p>
+                                    </div>
+                                    <p className="text-muted-foreground mt-0.5 text-xs">
+                                        Pisahkan antara naskah KAK/TOR/Proposal utama dengan dokumen pendukung kegiatan lainnya sesuai panduan fakultas.
+                                    </p>
+                                </div>
+
+                                {/* 3A: KAK / TOR / Proposal Kegiatan (dilengkapi RAB) */}
+                                <div className="rounded-xl border border-border/80 bg-muted/10 p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="flex size-7 items-center justify-center rounded-lg bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                                                <FileText className="size-4" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-xs font-bold text-foreground">
+                                                    KAK / TOR / Proposal Kegiatan (yang dilengkapi dengan RAB kegiatan) <span className="text-destructive">*</span>
+                                                </h3>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Naskah usulan resmi memuat latar belakang, sasaran, susunan panitia, dan rincian RAB (PDF, maks 10 MB)
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <Badge variant="secondary" className="text-[10px] bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/20">
+                                            Format PDF
+                                        </Badge>
                                     </div>
 
                                     <div
@@ -977,39 +1291,49 @@ export default function DokumenCreate({
                                         onDragLeave={() => setIsDragging(false)}
                                         onDrop={handleFileDrop}
                                         onClick={() => fileInputRef.current?.click()}
-                                        className={`mt-4 cursor-pointer rounded-xl border-2 border-dashed p-6 text-center transition-all ${
+                                        className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-all ${
                                             isDragging
                                                 ? 'border-primary bg-primary/10 scale-[0.99]'
-                                                : 'border-input hover:border-primary/50 bg-muted/20 hover:bg-muted/30'
+                                                : 'border-input hover:border-primary/50 bg-background/60 hover:bg-muted/30'
                                         }`}
                                     >
-                                        <div className="bg-card text-primary mx-auto flex size-12 items-center justify-center rounded-xl border shadow-2xs">
-                                            <FileUp className="size-6" />
+                                        <div className="bg-card text-primary mx-auto flex size-10 items-center justify-center rounded-xl border shadow-2xs">
+                                            <FileUp className="size-5" />
                                         </div>
-                                        <div className="text-muted-foreground mt-3 text-xs">
+                                        <div className="text-muted-foreground mt-2 text-xs">
                                             <span className="text-primary font-semibold hover:underline">
-                                                Klik untuk memilih file dokumen PDF
+                                                Pilih file PDF Proposal / KAK
                                             </span>
-                                            <span> atau seret dan jatuhkan file ke area ini</span>
+                                            <span> atau seret dan jatuhkan berkas ke sini</span>
                                             <input
                                                 ref={fileInputRef}
                                                 id="file_proposal"
                                                 type="file"
                                                 className="sr-only"
-                                                accept=".pdf,.doc,.docx,.zip,application/pdf"
+                                                accept=".pdf,application/pdf"
                                                 onChange={handleFileSelect}
                                             />
+
+                                            {fileError && (
+                                                <div
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="mt-2.5 p-2.5 rounded-lg border bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-800 dark:text-rose-200 flex items-center gap-2 text-xs font-semibold text-left"
+                                                >
+                                                    <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                                                    <span>{fileError}</span>
+                                                </div>
+                                            )}
 
                                             {data.file_proposal ? (
                                                 <div
                                                     onClick={(e) => e.stopPropagation()}
-                                                    className="border-primary/30 bg-primary/10 text-primary mt-4 inline-flex items-center gap-3 rounded-xl border px-4 py-2 text-xs font-semibold shadow-2xs"
+                                                    className="border-primary/30 bg-primary/10 text-primary mt-3 inline-flex items-center gap-3 rounded-xl border px-3.5 py-1.5 text-xs font-semibold shadow-2xs"
                                                 >
                                                     <FileText className="size-4 shrink-0" />
                                                     <div className="text-left">
                                                         <div className="font-bold text-foreground line-clamp-1">{data.file_proposal.name}</div>
                                                         <div className="text-[10px] text-muted-foreground">
-                                                            Ukuran: {(data.file_proposal.size / (1024 * 1024)).toFixed(2)} MB &bull; Status: Siap Diunggah
+                                                             Ukuran: {(data.file_proposal.size / (1024 * 1024)).toFixed(2)} MB &bull; Status: Siap Diunggah
                                                         </div>
                                                     </div>
                                                     <Button
@@ -1024,13 +1348,108 @@ export default function DokumenCreate({
                                                     </Button>
                                                 </div>
                                             ) : (
-                                                <p className="text-muted-foreground mt-2 text-[11px]">
-                                                    Pastikan rincian konsumsi rapat (maksimal Rp 40.000/porsi) telah sesuai Standar Biaya Masukan ITK 2026
+                                                <p className="text-muted-foreground mt-1.5 text-[11px]">
+                                                    Format berkas harus PDF (.pdf) &bull; Maksimal ukuran file 10 MB
                                                 </p>
                                             )}
                                         </div>
                                     </div>
                                     {errors.file_proposal && <p className="text-destructive text-[11px] font-medium mt-1">{errors.file_proposal}</p>}
+                                </div>
+
+                                {/* 3B: Dokumen Pendukung Lainnya */}
+                                <div className="rounded-xl border border-border/80 bg-muted/10 p-4 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="flex size-7 items-center justify-center rounded-lg bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                                                <Paperclip className="size-4" />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-xs font-bold text-foreground">
+                                                    Dokumen Pendukung Lainnya
+                                                </h3>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Dokumen Pendukung Berupa Poster Pelatihan, Undangan Kegiatan, Informasi detail Kegiatan dan lain-lain
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <Badge variant="secondary" className="text-[10px] bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/20">
+                                            PDF, Document, Spreadsheet
+                                        </Badge>
+                                    </div>
+
+                                    <div
+                                        onDragOver={(e) => {
+                                            e.preventDefault();
+                                            setIsDraggingPendukung(true);
+                                        }}
+                                        onDragLeave={() => setIsDraggingPendukung(false)}
+                                        onDrop={handlePendukungDrop}
+                                        onClick={() => filePendukungInputRef.current?.click()}
+                                        className={`cursor-pointer rounded-xl border-2 border-dashed p-4 text-center transition-all ${
+                                            isDraggingPendukung
+                                                ? 'border-purple-500 bg-purple-500/10 scale-[0.99]'
+                                                : 'border-input hover:border-purple-500/50 bg-background/60 hover:bg-muted/30'
+                                        }`}
+                                    >
+                                        <div className="bg-card text-purple-600 dark:text-purple-400 mx-auto flex size-10 items-center justify-center rounded-xl border shadow-2xs">
+                                            <Paperclip className="size-5" />
+                                        </div>
+                                        <div className="text-muted-foreground mt-2 text-xs">
+                                            <span className="text-purple-600 dark:text-purple-400 font-semibold hover:underline">
+                                                Pilih dokumen pendukung
+                                            </span>
+                                            <span> atau seret dan jatuhkan berkas ke sini</span>
+                                            <input
+                                                ref={filePendukungInputRef}
+                                                id="file_pendukung"
+                                                type="file"
+                                                className="sr-only"
+                                                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv"
+                                                onChange={handlePendukungSelect}
+                                            />
+
+                                            {filePendukungError && (
+                                                <div
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="mt-2.5 p-2.5 rounded-lg border bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900 text-rose-800 dark:text-rose-200 flex items-center gap-2 text-xs font-semibold text-left"
+                                                >
+                                                    <AlertCircle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                                                    <span>{filePendukungError}</span>
+                                                </div>
+                                            )}
+
+                                            {data.file_pendukung ? (
+                                                <div
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="border-purple-500/30 bg-purple-500/10 text-purple-700 dark:text-purple-300 mt-3 inline-flex items-center gap-3 rounded-xl border px-3.5 py-1.5 text-xs font-semibold shadow-2xs"
+                                                >
+                                                    <Paperclip className="size-4 shrink-0" />
+                                                    <div className="text-left">
+                                                        <div className="font-bold text-foreground line-clamp-1">{data.file_pendukung.name}</div>
+                                                        <div className="text-[10px] text-muted-foreground">
+                                                            Ukuran: {(data.file_pendukung.size / (1024 * 1024)).toFixed(2)} MB &bull; Status: Siap Diunggah
+                                                        </div>
+                                                    </div>
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={removeFilePendukung}
+                                                        className="size-6 rounded-md hover:bg-destructive/10 hover:text-destructive text-muted-foreground ml-2"
+                                                        title="Hapus / Ganti File"
+                                                    >
+                                                        <X className="size-3.5" />
+                                                    </Button>
+                                                </div>
+                                            ) : (
+                                                <p className="text-muted-foreground mt-1.5 text-[11px]">
+                                                    Upload 1 supported file: PDF, document, or spreadsheet. (Maksimal 10 MB)
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {errors.file_pendukung && <p className="text-destructive text-[11px] font-medium mt-1">{errors.file_pendukung}</p>}
                                 </div>
                             </div>
                         </div>
@@ -1091,13 +1510,19 @@ export default function DokumenCreate({
 
                     {/* Bottom Action Bar */}
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-2xs">
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <Scale className="size-4 text-primary shrink-0" />
                             <span>Total Usulan Anggaran:</span>
                             <span className="text-base font-extrabold font-mono text-primary tabular-nums">
                                 {formatCurrency(calculatedTotal)}
                             </span>
                             <span className="text-muted-foreground">({rabItems.length} pos belanja)</span>
+                            {itemsExceeding.length > 0 && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 bg-rose-500/10 border border-rose-500/20 px-2 py-0.5 rounded-full ml-1">
+                                    <AlertTriangle className="size-3" />
+                                    {itemsExceeding.length} Melebihi Pagu (Terkunci)
+                                </span>
+                            )}
                         </div>
                         <div className="flex items-center gap-2">
                             <Button
@@ -1118,14 +1543,103 @@ export default function DokumenCreate({
                                 type="submit"
                                 disabled={processing}
                                 size="sm"
-                                className="h-8 gap-1.5 text-xs shadow-xs font-semibold px-4"
+                                className={`h-8 gap-1.5 text-xs shadow-xs font-semibold px-4 ${
+                                    itemsExceeding.length > 0
+                                        ? 'bg-rose-600 hover:bg-rose-700 text-white ring-2 ring-rose-500/20'
+                                        : ''
+                                }`}
+                                title={
+                                    itemsExceeding.length > 0
+                                        ? `${itemsExceeding.length} item belanja melebihi SBM. Harus direvisi sebelum kirim.`
+                                        : 'Kirimkan Usulan Dokumen'
+                                }
                             >
-                                <Send className="size-3.5" />
-                                <span>{processing ? 'Menyimpan & Mengunggah...' : 'Kirimkan Usulan Dokumen'}</span>
+                                {itemsExceeding.length > 0 ? (
+                                    <>
+                                        <AlertTriangle className="size-3.5" />
+                                        <span>Revisi SBM Dahulu ({itemsExceeding.length} Item)</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Send className="size-3.5" />
+                                        <span>{processing ? 'Menyimpan & Mengunggah...' : 'Kirimkan Usulan Dokumen'}</span>
+                                    </>
+                                )}
                             </Button>
                         </div>
                     </div>
                 </form>
+
+                {/* Pop-up Dialog: Validasi Nilai Pembelian Melebihi SBM */}
+                <Dialog open={showSbmWarningDialog} onOpenChange={setShowSbmWarningDialog}>
+                    <DialogContent className="max-w-lg">
+                        <DialogHeader>
+                            <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+                                <AlertTriangle className="size-5 shrink-0" />
+                                <DialogTitle className="text-base font-bold">
+                                    Pengajuan Ditolak: Nilai Pembelian Melebihi SBM
+                                </DialogTitle>
+                            </div>
+                            <DialogDescription className="text-xs text-muted-foreground pt-1.5 leading-relaxed">
+                                Dokumen usulan tidak dapat dikirim karena terdapat <strong>{itemsExceeding.length} item belanja</strong> pada RAB Anda yang diajukan dengan tarif melebihi pagu resmi Standar Biaya Masukan (SBM) ITK 2026. Anda <strong>harus merevisi anggaran terlebih dahulu</strong> agar sesuai atau di bawah plafon resmi sebelum dapat mengajukan.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-2 py-2 max-h-60 overflow-y-auto">
+                            <div className="p-3 rounded-lg border border-rose-300 bg-rose-50 text-rose-900 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5">
+                                <AlertCircle className="size-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                                <div>
+                                    <span className="font-bold">Pengiriman Usulan Diblokir Sementara:</span>
+                                    <p className="text-[11px] mt-0.5 leading-normal">
+                                        Silakan turunkan harga satuan pada tabel RAB berikut hingga statusnya berubah menjadi <em>Sesuai SBM</em>.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="text-[11px] font-bold text-foreground pt-1">Daftar Item Belanja Melebihi Plafon:</div>
+                            <div className="divide-y rounded-lg border bg-rose-50/40 dark:bg-rose-950/20 text-xs">
+                                {itemsExceeding.map((item, i) => {
+                                    const diff = Number(item.hargaSatuan) - (item.batasPaguSBM || 0);
+                                    return (
+                                        <div key={item.id} className="p-2.5 space-y-1">
+                                            <div className="flex items-start justify-between gap-2">
+                                                <span className="font-semibold text-foreground">
+                                                    {i + 1}. {item.uraian}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-rose-600 font-mono shrink-0">
+                                                    +Rp {diff.toLocaleString('id-ID')} (Melampaui Pagu)
+                                                </span>
+                                            </div>
+                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono">
+                                                <span>Tarif Diajukan: Rp {Number(item.hargaSatuan).toLocaleString('id-ID')}</span>
+                                                <span className="text-emerald-700 dark:text-emerald-400 font-medium">
+                                                    Batas Maks SBM: Rp {item.batasPaguSBM?.toLocaleString('id-ID')}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <DialogFooter className="flex flex-col sm:flex-row justify-end gap-2 pt-2 border-t">
+                            <Button
+                                type="button"
+                                variant="default"
+                                onClick={() => {
+                                    setShowSbmWarningDialog(false);
+                                    const el = document.getElementById('section-rab');
+                                    if (el) {
+                                        el.scrollIntoView({ behavior: 'smooth' });
+                                    }
+                                }}
+                                className="h-8 text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white"
+                            >
+                                Tutup & Revisi RAB Sekarang
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
             </div>
         </AppLayout>
     );

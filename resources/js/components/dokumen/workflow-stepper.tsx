@@ -1,15 +1,16 @@
 import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DocumentStatusType, StatusStageInfo } from '@/types';
-import { AlertTriangle, Check, CheckCircle2, Clock, FileCheck, FileSearch, Landmark, Send, Sparkles } from 'lucide-react';
+import { AlertTriangle, Building2, Check, CheckCircle2, Clock, FileCheck, FileSearch, Landmark, Send, Sparkles, XCircle } from 'lucide-react';
 
 interface WorkflowStepperProps {
     currentStatus: DocumentStatusType;
     stages: StatusStageInfo[];
     className?: string;
+    isSpjRevision?: boolean;
 }
 
-// All 8 official stages in chronological order
+// All 9 official stages in chronological order
 const allStages: DocumentStatusType[] = [
     'Diajukan',
     'Verifikasi Fakultas',
@@ -17,12 +18,16 @@ const allStages: DocumentStatusType[] = [
     'Menunggu SK / Penetapan Universitas',
     'Disetujui, Kegiatan Berjalan',
     'SPJ Diterima & Diverifikasi',
+    'Diteruskan ke PPK',
     'Diproses di SAKTI',
     'Dana Cair',
 ];
 
-export function WorkflowStepper({ currentStatus, stages, className = '' }: WorkflowStepperProps) {
+export function WorkflowStepper({ currentStatus, stages, className = '', isSpjRevision = false }: WorkflowStepperProps) {
     const isRevision = currentStatus === 'Perlu Revisi';
+    const isSpjRev = isRevision && isSpjRevision;
+    const isProposalRev = isRevision && !isSpjRevision;
+    const isRejected = currentStatus === 'Ditolak';
     const currentIdx = allStages.indexOf(currentStatus);
 
     const stageIcons: Record<string, typeof Send> = {
@@ -32,6 +37,7 @@ export function WorkflowStepper({ currentStatus, stages, className = '' }: Workf
         'Menunggu SK / Penetapan Universitas': Clock,
         'Disetujui, Kegiatan Berjalan': Sparkles,
         'SPJ Diterima & Diverifikasi': FileCheck,
+        'Diteruskan ke PPK': Building2,
         'Diproses di SAKTI': Landmark,
         'Dana Cair': Check,
     };
@@ -60,6 +66,13 @@ export function WorkflowStepper({ currentStatus, stages, className = '' }: Workf
                         <span className="block whitespace-nowrap">Diverifikasi</span>
                     </>
                 );
+            case 'Diteruskan ke PPK':
+                return (
+                    <>
+                        <span className="block whitespace-nowrap">Diteruskan ke</span>
+                        <span className="block whitespace-nowrap">PPK</span>
+                    </>
+                );
             case 'Verifikasi Fakultas':
                 return (
                     <>
@@ -86,7 +99,7 @@ export function WorkflowStepper({ currentStatus, stages, className = '' }: Workf
                 <div className="border-border/60 mb-5 flex flex-wrap items-center justify-between gap-3 border-b pb-3.5">
                     <div>
                         <h3 className="text-foreground text-sm font-bold tracking-tight">Alur Status Dokumen Keuangan SAK ITK</h3>
-                        <p className="text-muted-foreground mt-0.5 text-xs">Siklus 8 tahap proses pengelolaan dokumen dan pencairan dana</p>
+                        <p className="text-muted-foreground mt-0.5 text-xs">Siklus 9 tahap proses pengelolaan dokumen dan pencairan dana</p>
                     </div>
 
                     {/* Animated current status pill with calm, slow pulse matching StatusTimeline */}
@@ -94,13 +107,29 @@ export function WorkflowStepper({ currentStatus, stages, className = '' }: Workf
                         <span className="md:hidden inline-flex items-center gap-1 rounded-md bg-muted/70 border border-border/80 px-2 py-0.5 text-[10px] text-muted-foreground font-medium">
                             Geser alur ➔
                         </span>
-                        {isRevision ? (
+                        {isRejected ? (
+                            <Badge
+                                variant="destructive"
+                                className="gap-1.5 bg-rose-700 text-xs font-semibold text-white shadow-xs"
+                            >
+                                <XCircle className="size-3.5" />
+                                <span>Status Saat Ini: Usulan Ditolak (Tidak Dapat Direvisi)</span>
+                            </Badge>
+                        ) : isSpjRev ? (
                             <Badge
                                 variant="destructive"
                                 className="animate-slow-pulse gap-1.5 bg-rose-600 text-xs font-semibold text-white shadow-xs"
                             >
                                 <AlertTriangle className="size-3.5" />
-                                <span>Status Saat Ini: Perlu Revisi Dokumen</span>
+                                <span>Status Saat Ini: Tahap 6 — SPJ Perlu Revisi (Lengkapi Kuitansi Belanja)</span>
+                            </Badge>
+                        ) : isProposalRev ? (
+                            <Badge
+                                variant="destructive"
+                                className="animate-slow-pulse gap-1.5 bg-rose-600 text-xs font-semibold text-white shadow-xs"
+                            >
+                                <AlertTriangle className="size-3.5" />
+                                <span>Status Saat Ini: Perlu Revisi Dokumen Usulan</span>
                             </Badge>
                         ) : currentStatus === 'Dana Cair' ? (
                             <Badge
@@ -129,14 +158,33 @@ export function WorkflowStepper({ currentStatus, stages, className = '' }: Workf
                     <ol className="relative flex w-full min-w-[1040px] items-start justify-between px-2">
                         {allStages.map((stepName, index) => {
                             const stageInfo = stages.find((s) => s.value === stepName);
-                            const isCurrent = currentStatus === stepName;
-                            const isPast = currentStatus === 'Dana Cair' ? true : isRevision ? index < 2 : currentIdx > index;
+                            const isSpjStage = stepName === 'SPJ Diterima & Diverifikasi';
+                            const isCurrent = isSpjRev ? isSpjStage : currentStatus === stepName;
+                            const isPast = currentStatus === 'Dana Cair'
+                                ? true
+                                : isSpjRev
+                                ? index < 5 // Stages 0..4 (Diajukan, Verifikasi, Revisi, Menunggu SK, Disetujui) are completed
+                                : isProposalRev
+                                ? index < 2
+                                : isRejected
+                                ? index <= 3
+                                : currentIdx > index;
 
                             const StepIcon = stageIcons[stepName] || Send;
 
                             // Horizontal connector progress logic
-                            const isLinePassed = currentStatus === 'Dana Cair' ? true : isRevision ? index < 1 : currentIdx > index;
-                            const isLineConnectingToCurrent = !isLinePassed && (currentIdx === index + 1 || (isRevision && index === 1));
+                            const isLinePassed = currentStatus === 'Dana Cair'
+                                ? true
+                                : isSpjRev
+                                ? index < 5
+                                : isProposalRev
+                                ? index < 1
+                                : isRejected
+                                ? index < 3
+                                : currentIdx > index;
+                            const isLineConnectingToCurrent = !isLinePassed && (
+                                isSpjRev ? index === 4 : currentIdx === index + 1 || (isProposalRev && index === 1)
+                            );
 
                             // Node styling matching StatusTimeline with slow, elegant pulse
                             let circleStyle = 'bg-muted/40 text-muted-foreground border-border/80';

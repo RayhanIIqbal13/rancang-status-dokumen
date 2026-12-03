@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { DocumentStatusType, DokumenPengajuan, StatusStageInfo, StatusTracking } from '@/types';
 import {
     AlertTriangle,
+    Building2,
     Calendar,
     Check,
     CheckCircle2,
@@ -31,7 +32,7 @@ export function StatusTimeline({ document, stages, className = '', onUploadRevis
     const currentStatus = document.status_terkini;
     const isRevisionCurrent = currentStatus === 'Perlu Revisi';
 
-    // The 8 stages in exact order
+    // The 9 stages in exact order
     const stageOrder: DocumentStatusType[] = [
         'Diajukan',
         'Verifikasi Fakultas',
@@ -39,12 +40,14 @@ export function StatusTimeline({ document, stages, className = '', onUploadRevis
         'Menunggu SK / Penetapan Universitas',
         'Disetujui, Kegiatan Berjalan',
         'SPJ Diterima & Diverifikasi',
+        'Diteruskan ke PPK',
         'Diproses di SAKTI',
         'Dana Cair',
     ];
 
     // Find latest index reached in the linear flow
     const currentStatusIndex = stageOrder.indexOf(currentStatus);
+    const isSpjRev = isRevisionCurrent && Boolean(document.is_spj_revision);
 
     const getStageState = (stageName: DocumentStatusType) => {
         const stageIndex = stageOrder.indexOf(stageName);
@@ -52,12 +55,25 @@ export function StatusTimeline({ document, stages, className = '', onUploadRevis
         // Check if there is an explicit recorded StatusTracking for this stage
         const hasRecord = statusTrackings.some((t) => t.tahap === stageName);
 
+        if (isSpjRev) {
+            if (stageName === 'SPJ Diterima & Diverifikasi') {
+                return 'revision';
+            }
+            if (stageIndex < 5 && stageName !== 'Perlu Revisi') {
+                return 'completed';
+            }
+            if (stageName === 'Perlu Revisi') {
+                return hasRecord ? 'completed' : 'skipped';
+            }
+            return 'pending';
+        }
+
         if (currentStatus === stageName) {
             return stageName === 'Perlu Revisi' ? 'revision' : 'current';
         }
 
         if (isRevisionCurrent) {
-            // When in revision, stages before 'Verifikasi Fakultas' are completed
+            // When in proposal revision, stages before 'Verifikasi Fakultas' are completed
             if (stageIndex <= 1) return 'completed';
             return 'pending';
         }
@@ -103,6 +119,8 @@ export function StatusTimeline({ document, stages, className = '', onUploadRevis
                 return Sparkles;
             case 'SPJ Diterima & Diverifikasi':
                 return FileCheck;
+            case 'Diteruskan ke PPK':
+                return Building2;
             case 'Diproses di SAKTI':
                 return Landmark;
             case 'Dana Cair':

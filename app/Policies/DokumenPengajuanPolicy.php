@@ -33,7 +33,7 @@ class DokumenPengajuanPolicy
      */
     public function create(User $user): bool
     {
-        return true;
+        return ! $user->isStafKeuangan() && ! $user->isPimpinan();
     }
 
     /**
@@ -41,6 +41,10 @@ class DokumenPengajuanPolicy
      */
     public function update(User $user, DokumenPengajuan $dokumenPengajuan): bool
     {
+        if ($dokumenPengajuan->status_terkini === DocumentStatus::Ditolak) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             return true;
         }
@@ -61,12 +65,22 @@ class DokumenPengajuanPolicy
      */
     public function updateStatus(User $user, DokumenPengajuan $dokumenPengajuan): bool
     {
+        // Rejected documents are terminal; no further status transitions permitted
+        if ($dokumenPengajuan->status_terkini === DocumentStatus::Ditolak) {
+            return false;
+        }
+
         if ($user->isAdmin() || $user->isStafKeuangan() || $user->isPimpinan()) {
             return true;
         }
 
         // Applicant can only update status when resubmitting a revised document
         if ($dokumenPengajuan->user_id === $user->id && $dokumenPengajuan->status_terkini === DocumentStatus::PerluRevisi) {
+            return true;
+        }
+
+        // Applicant can submit SPJ to finance staff once activity is approved & running
+        if ($dokumenPengajuan->user_id === $user->id && $dokumenPengajuan->status_terkini === DocumentStatus::Disetujui) {
             return true;
         }
 

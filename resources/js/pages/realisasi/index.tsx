@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import AppLayout from '@/layouts/app-layout';
+import { getRealisasiCatatan } from '@/lib/utils';
 import { BreadcrumbItem, DokumenPengajuan, PaginatedData, User } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowUpRight, CheckCircle2, DollarSign, Edit3, FileSpreadsheet, Landmark, Search, TrendingUp, Wallet, X } from 'lucide-react';
@@ -30,7 +31,8 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 export default function RealisasiIndex({ documents, filters, stats }: RealisasiIndexProps) {
     const { auth } = usePage<{ auth: { user: User } }>().props;
-    const isStaffOrLeader = auth.user.role === 'staf_keuangan' || auth.user.role === 'admin' || auth.user.role === 'pimpinan';
+    const canInputRealisasi = auth.user.role === 'staf_keuangan' || auth.user.role === 'admin';
+    const isPimpinan = auth.user.role === 'pimpinan';
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [selectedDoc, setSelectedDoc] = useState<DokumenPengajuan | null>(null);
 
@@ -42,18 +44,20 @@ export default function RealisasiIndex({ documents, filters, stats }: RealisasiI
     });
 
     const openEditDialog = (doc: DokumenPengajuan) => {
+        if (!canInputRealisasi) return;
         setSelectedDoc(doc);
+        const parsedCatatan = getRealisasiCatatan(doc.realisasi_anggaran);
         form.setData({
             total_realisasi: String(doc.realisasi_anggaran?.total_realisasi ?? doc.total_usulan),
             tgl_pencairan: doc.realisasi_anggaran?.tgl_pencairan ?? new Date().toISOString().split('T')[0],
             status_pencairan: doc.realisasi_anggaran?.status_pencairan ?? 'Dana Cair (SP2D Selesai)',
-            draf_rekap_spj: doc.realisasi_anggaran?.draf_rekap_spj ?? '',
+            draf_rekap_spj: parsedCatatan,
         });
     };
 
     const handleFormSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!selectedDoc) return;
+        if (!selectedDoc || !canInputRealisasi) return;
 
         form.post(route('dokumen-pengajuan.realisasi-anggaran.store', selectedDoc.id), {
             preserveScroll: true,
@@ -99,7 +103,9 @@ export default function RealisasiIndex({ documents, filters, stats }: RealisasiI
                             </span>
                         </div>
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                            Pencatatan realisasi dana SP2D Kemenkeu, pemantauan sisa pagu, dan status kelengkapan SPJ
+                            {isPimpinan
+                                ? 'Mode Pemantauan Eksekutif: Memantau serapan anggaran, sisa pagu, dan status SP2D SAKTI (Pencatatan realisasi dilakukan oleh Staf Keuangan)'
+                                : 'Pencatatan realisasi dana SP2D Kemenkeu, pemantauan sisa pagu, dan status kelengkapan SPJ'}
                         </p>
                     </div>
 
@@ -278,7 +284,7 @@ export default function RealisasiIndex({ documents, filters, stats }: RealisasiI
 
                                             <TableCell className="px-4 py-3.5 text-right">
                                                 <div className="flex items-center justify-end gap-1.5">
-                                                    {isStaffOrLeader && (
+                                                    {canInputRealisasi && (
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
@@ -289,7 +295,7 @@ export default function RealisasiIndex({ documents, filters, stats }: RealisasiI
                                                             <span>{realisasi ? 'Ubah' : 'Input'}</span>
                                                         </Button>
                                                     )}
-                                                    <Button asChild size="icon" variant="ghost" className="size-7">
+                                                    <Button asChild size="icon" variant="ghost" className="size-7" title="Lihat Detail Dokumen">
                                                         <Link href={`/dokumen-pengajuan/${doc.id}`}>
                                                             <ArrowUpRight className="size-3.5" />
                                                         </Link>

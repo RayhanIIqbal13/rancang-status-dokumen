@@ -62,7 +62,33 @@ class RealisasiAnggaranController extends Controller
     {
         $this->authorize('view', $dokumenPengajuan);
 
+        $user = $request->user();
+        if (! $user->isStafKeuangan() && ! $user->isAdmin()) {
+            abort(403, 'Hanya staf keuangan yang berwenang mencatat realisasi anggaran dan modul SAKTI. Role pimpinan hanya memiliki hak akses pemantauan (monitoring).');
+        }
+
         $validated = $request->validated();
+        $existing = RealisasiAnggaran::where('dokumen_pengajuan_id', $dokumenPengajuan->id)->first();
+
+        $rawNote = $validated['catatan'] ?? $validated['draf_rekap_spj'] ?? null;
+        $plainCatatan = RealisasiAnggaran::extractPlainCatatan($rawNote);
+
+        $nomorSp2d = array_key_exists('nomor_sp2d', $validated)
+            ? ($validated['nomor_sp2d'] ?: null)
+            : $existing?->nomor_sp2d;
+        $kategoriAkun = array_key_exists('kategori_akun', $validated)
+            ? ($validated['kategori_akun'] ?: '521211 - Belanja Bahan / Operasional')
+            : ($existing && $existing->nomor_sp2d ? $existing->kategori_akun : null);
+
+        $drafRekap = $plainCatatan;
+        if ($nomorSp2d !== null || $kategoriAkun !== null) {
+            $payload = [
+                'nomor_sp2d' => $nomorSp2d,
+                'kategori_akun' => $kategoriAkun ?? '521211 - Belanja Bahan / Operasional',
+                'catatan' => $plainCatatan,
+            ];
+            $drafRekap = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
 
         RealisasiAnggaran::updateOrCreate(
             ['dokumen_pengajuan_id' => $dokumenPengajuan->id],
@@ -70,7 +96,7 @@ class RealisasiAnggaranController extends Controller
                 'total_realisasi' => $validated['total_realisasi'],
                 'tgl_pencairan' => $validated['tgl_pencairan'] ?? null,
                 'status_pencairan' => $validated['status_pencairan'],
-                'draf_rekap_spj' => $validated['draf_rekap_spj'] ?? null,
+                'draf_rekap_spj' => $drafRekap,
             ]
         );
 

@@ -78,7 +78,7 @@ test('[Sprint 1: Tabel 4.4] [TC-S1-03] Mengakses dokumen pengajuan milik pengusu
         'nama_kegiatan' => 'Riset Rahasia Program Studi',
         'jenis_anggaran' => 'BOPTN',
         'uraian' => 'Pengadaan infrastruktur komputasi riset.',
-        'tgl_pelaksanaan' => now()->addDays(20)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(20)->format('Y-m-d'),
         'total_usulan' => 30000000,
         'status_terkini' => DocumentStatus::Diajukan,
     ]);
@@ -97,7 +97,7 @@ test('[Sprint 1: Tabel 4.4] [TC-S1-04] Mengisi seluruh masukan formulir usulan k
         'nama_kegiatan' => 'Seminar Riset Kecerdasan Buatan FSTI ITK 2026',
         'jenis_anggaran' => 'BOPTN (Bantuan Operasional PTN)',
         'uraian' => 'Penyelenggaraan seminar riset tingkat nasional dan diseminasi keilmuan.',
-        'tgl_pelaksanaan' => now()->addDays(20)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(20)->format('Y-m-d'),
         'total_usulan' => 25000000,
         'file_proposal' => UploadedFile::fake()->create('proposal_kegiatan_2026.pdf', 1024, 'application/pdf'),
     ];
@@ -121,7 +121,7 @@ test('[Sprint 1: Tabel 4.4] [TC-S1-05] Mengunggah berkas proposal dengan ekstens
         'nama_kegiatan' => 'Pengujian Validasi Fail Ilegal',
         'jenis_anggaran' => 'PNBP Fakultas',
         'uraian' => 'Uji coba penolakan ekstensi fail tidak aman.',
-        'tgl_pelaksanaan' => now()->addDays(15)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(15)->format('Y-m-d'),
         'total_usulan' => 5000000,
         'file_proposal' => UploadedFile::fake()->create('malicious_file.exe', 512, 'application/x-msdownload'),
     ];
@@ -131,6 +131,27 @@ test('[Sprint 1: Tabel 4.4] [TC-S1-05] Mengunggah berkas proposal dengan ekstens
         ->post(route('dokumen-pengajuan.store'), $payload);
 
     $response->assertSessionHasErrors(['file_proposal']);
+});
+
+test('[Sprint 1: Tabel 4.4] [TC-S1-05b] Mengunggah berkas proposal melebihi batas maksimal 10 MB ditolak validasi', function () {
+    Storage::fake('public');
+
+    $payload = [
+        'nama_kegiatan' => 'Pengujian Validasi Ukuran Berkas Melebihi 10 MB',
+        'jenis_anggaran' => 'PNBP Fakultas',
+        'uraian' => 'Uji coba penolakan ukuran fail proposal di atas 10 MB.',
+        'tgl_pelaksanaan' => now()->subDays(10)->format('Y-m-d'),
+        'total_usulan' => 5000000,
+        'file_proposal' => UploadedFile::fake()->create('proposal_oversize.pdf', 12000, 'application/pdf'), // 12 MB > 10 MB
+    ];
+
+    $response = $this->actingAs($this->applicant)
+        ->from(route('dokumen-pengajuan.create'))
+        ->post(route('dokumen-pengajuan.store'), $payload);
+
+    $response->assertSessionHasErrors([
+        'file_proposal' => 'Ukuran berkas KAK/TOR/Proposal Kegiatan melebihi batas maksimal 10 MB.',
+    ]);
 });
 
 /*
@@ -147,7 +168,7 @@ test('[Sprint 2: Tabel 4.5] [TC-S2-01] Verifikator keuangan memperbarui status b
         'nama_kegiatan' => 'Workshop Tata Kelola Keuangan',
         'jenis_anggaran' => 'BOPTN',
         'uraian' => 'Workshop kepatuhan regulasi SBM.',
-        'tgl_pelaksanaan' => now()->addDays(10)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(10)->format('Y-m-d'),
         'total_usulan' => 15000000,
         'status_terkini' => DocumentStatus::Diajukan,
     ]);
@@ -174,7 +195,7 @@ test('[Sprint 2: Tabel 4.5] [TC-S2-02] Verifikator memilih status Perlu Revisi d
         'nama_kegiatan' => 'Pengadaan Perlengkapan Laboratorium',
         'jenis_anggaran' => 'PNBP',
         'uraian' => 'Pengadaan alat tulis dan komponen praktikum.',
-        'tgl_pelaksanaan' => now()->addDays(12)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(12)->format('Y-m-d'),
         'total_usulan' => 9000000,
         'status_terkini' => DocumentStatus::VerifikasiFakultas,
     ]);
@@ -200,7 +221,7 @@ test('[Sprint 2: Tabel 4.5] [TC-S2-03] Pengusul membuka usulan status revisi, me
         'nama_kegiatan' => 'Kuliah Tamu Industri Sistem Informasi',
         'jenis_anggaran' => 'BOPTN',
         'uraian' => 'Kuliah tamu pakar arsitektur perangkat lunak.',
-        'tgl_pelaksanaan' => now()->addDays(14)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(14)->format('Y-m-d'),
         'total_usulan' => 12000000,
         'status_terkini' => DocumentStatus::PerluRevisi,
     ]);
@@ -238,7 +259,7 @@ test('[Sprint 2: Tabel 4.5] [TC-S2-04] Menambahkan item belanja honor narasumber
         'status_terkini' => DocumentStatus::SpjDiverifikasi,
     ]);
 
-    $response = $this->actingAs($this->financeStaff)
+    $response = $this->actingAs($this->applicant)
         ->post(route('dokumen-pengajuan.bukti-pengeluaran.store', $document), [
             'standar_biaya_id' => $sbmHonor->id,
             'jenis_bukti' => 'Kuitansi Honor Narasumber',
@@ -273,7 +294,7 @@ test('[Sprint 2: Tabel 4.5] [TC-S2-05] Menambahkan item belanja konsumsi rapat y
         'status_terkini' => DocumentStatus::SpjDiverifikasi,
     ]);
 
-    $response = $this->actingAs($this->financeStaff)
+    $response = $this->actingAs($this->applicant)
         ->post(route('dokumen-pengajuan.bukti-pengeluaran.store', $document), [
             'standar_biaya_id' => $sbmKonsumsi->id,
             'jenis_bukti' => 'Kuitansi Pembelian Snack Rapat',
@@ -309,7 +330,7 @@ test('[Sprint 3: Tabel 4.6] [TC-S3-01] Pengusul mengunggah bukti pengeluaran dig
         'status_terkini' => DocumentStatus::Disetujui,
     ]);
 
-    $response = $this->actingAs($this->financeStaff)
+    $response = $this->actingAs($this->applicant)
         ->post(route('dokumen-pengajuan.bukti-pengeluaran.store', $document), [
             'jenis_bukti' => 'Nota Pembelian Kertas & Tinta Cetak',
             'nominal' => 1250000.00,
@@ -336,7 +357,7 @@ test('[Sprint 3: Tabel 4.6] [TC-S3-02] Verifikator keuangan melakukan pemeriksaa
         'status_terkini' => DocumentStatus::SpjDiverifikasi,
     ]);
 
-    $response = $this->actingAs($this->financeStaff)
+    $response = $this->actingAs($this->applicant)
         ->post(route('dokumen-pengajuan.bukti-pengeluaran.store', $document), [
             'jenis_bukti' => 'Kuitansi Sewa Bus Pariwisata Asli Bermeterai',
             'nominal' => 5000000.00,
@@ -389,8 +410,7 @@ test('[Sprint 3: Tabel 4.6] [TC-S3-05] Mengakses modul daftar rekapitulasi reali
     $response = $this->actingAs($this->financeStaff)
         ->get(route('realisasi-anggaran.index'));
 
-    $response->assertOk();
-    $response->assertInertia(fn ($page) => $page->component('realisasi/index'));
+    $response->assertRedirect(route('laporan.index', ['tab' => 'realisasi']));
 });
 
 /*
@@ -419,7 +439,7 @@ test('[Sprint 4: Tabel 4.7] [TC-S4-02] Mengubah parameter pencarian dan filter u
         'nama_kegiatan' => 'Simposium Mahasiswa Sistem Informasi',
         'jenis_anggaran' => 'BOPTN',
         'uraian' => 'Simposium tahunan.',
-        'tgl_pelaksanaan' => now()->addDays(30)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(30)->format('Y-m-d'),
         'total_usulan' => 10000000,
         'status_terkini' => DocumentStatus::Diajukan,
     ]);
@@ -441,7 +461,7 @@ test('[Sprint 4: Tabel 4.7] [TC-S4-03] Sistem menampilkan riwayat pelacakan posi
         'nama_kegiatan' => 'Audit Mutu Internal FSTI',
         'jenis_anggaran' => 'PNBP',
         'uraian' => 'Pelaksanaan audit tata kelola akademik.',
-        'tgl_pelaksanaan' => now()->addDays(5)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(5)->format('Y-m-d'),
         'total_usulan' => 7500000,
         'status_terkini' => DocumentStatus::VerifikasiFakultas,
     ]);
@@ -480,7 +500,7 @@ test('[Sprint 4: Tabel 4.7] [TC-S4-04] Menyimulasikan transaksi pengajuan dokume
         'nama_kegiatan' => 'Simulasi End-to-End Siklus Anggaran',
         'jenis_anggaran' => 'BOPTN',
         'uraian' => 'Uji siklus lengkap sistem.',
-        'tgl_pelaksanaan' => now()->addDays(25)->format('Y-m-d'),
+        'tgl_pelaksanaan' => now()->subDays(25)->format('Y-m-d'),
         'total_usulan' => 18000000,
         'status_terkini' => DocumentStatus::Diajukan,
     ]);

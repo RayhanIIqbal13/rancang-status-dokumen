@@ -49,8 +49,27 @@ export default function Dashboard({
     stats,
     performanceChartData = [],
 }: DashboardProps) {
-    const { auth } = usePage<{ auth: { user: User } }>().props;
-    const user = auth.user;
+    const { auth } = usePage<{ auth: { user?: User | null } }>().props;
+    const user = auth?.user ?? {
+        id: 0,
+        name: 'Pengguna',
+        email: '',
+        role: 'pengusul',
+        unit: 'Fakultas Sains dan Teknologi Informasi',
+    };
+    const canCreate = user.role !== 'staf_keuangan' && user.role !== 'pimpinan';
+
+    const statsSafe = stats ?? {
+        total_pengajuan: 0,
+        total_nominal: 0,
+        total_cair_nominal: 0,
+        menunggu_verifikasi: 0,
+        perlu_revisi: 0,
+        sedang_diproses: 0,
+        disetujui: 0,
+        dana_cair: 0,
+    };
+
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, _setStatusFilter] = useState('all');
     const [selectedRows, setSelectedRows] = useState<number[]>([]);
@@ -84,7 +103,7 @@ export default function Dashboard({
         return matchesSearch && matchesStatus;
     });
 
-    const totalNominal = stats.total_nominal ?? recentDocuments.reduce((acc, curr) => acc + (Number(curr.total_usulan) || 0), 0);
+    const totalNominal = statsSafe.total_nominal ?? recentDocuments.reduce((acc, curr) => acc + (Number(curr.total_usulan) || 0), 0);
 
     const toggleSelectAll = (checked: boolean) => {
         if (checked) {
@@ -136,15 +155,17 @@ export default function Dashboard({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                                asChild
-                                size="sm"
-                                className="rounded-xl bg-white text-slate-900 hover:bg-blue-50 font-semibold shadow-xs"
-                            >
-                                <Link href="/dokumen-pengajuan/create">
-                                    + Ajukan Usulan Baru
-                                </Link>
-                            </Button>
+                            {canCreate && (
+                                <Button
+                                    asChild
+                                    size="sm"
+                                    className="rounded-xl bg-white text-slate-900 hover:bg-blue-50 font-semibold shadow-xs"
+                                >
+                                    <Link href="/dokumen-pengajuan/create">
+                                        + Ajukan Usulan Baru
+                                    </Link>
+                                </Button>
+                            )}
                             <Button
                                 asChild
                                 variant="outline"
@@ -197,13 +218,13 @@ export default function Dashboard({
                         </CardHeader>
                         <CardContent className="flex flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-2">
-                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">{stats.total_pengajuan}</div>
+                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">{statsSafe.total_pengajuan}</div>
                                 <Badge variant="destructive">
                                     <TrendingDown className="size-3" />
                                     -20%
                                 </Badge>
                             </div>
-                            <p className="text-muted-foreground text-sm">{stats.perlu_revisi} berkas perlu revisi pengusul</p>
+                            <p className="text-muted-foreground text-sm">{statsSafe.perlu_revisi} berkas perlu revisi pengusul</p>
                         </CardContent>
                     </Card>
 
@@ -219,7 +240,7 @@ export default function Dashboard({
                         </CardHeader>
                         <CardContent className="flex flex-col gap-1">
                             <div className="flex flex-wrap items-center gap-2">
-                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">{stats.menunggu_verifikasi}</div>
+                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">{statsSafe.menunggu_verifikasi}</div>
                                 <Badge>
                                     <TrendingUp className="size-3" />
                                     +12.5%
@@ -244,13 +265,13 @@ export default function Dashboard({
                                 <div className="text-foreground text-2xl leading-none font-semibold tracking-tight tabular-nums">
                                     {latestDisbursement
                                         ? formatCurrency(latestDisbursement.total_usulan)
-                                        : stats.total_cair_nominal && stats.total_cair_nominal > 0
-                                          ? formatCurrency(stats.total_cair_nominal)
+                                        : statsSafe.total_cair_nominal && statsSafe.total_cair_nominal > 0
+                                          ? formatCurrency(statsSafe.total_cair_nominal)
                                           : 'Rp 28.500.000'}
                                 </div>
                                 <Badge className="border-emerald-500/20 bg-emerald-500/10 font-medium text-emerald-700 dark:text-emerald-400">
                                     <TrendingUp className="mr-1 size-3" />
-                                    {stats.dana_cair} Berkas Cair
+                                    {statsSafe.dana_cair} Berkas Cair
                                 </Badge>
                             </div>
                             <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs">

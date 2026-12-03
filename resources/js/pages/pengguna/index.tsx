@@ -10,7 +10,17 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectLabel,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ALL_FSTI_UNITS, USER_UNITS_STRUCTURE, detectProdiFromNim, getDefaultUnitForRole } from '@/constants/units';
 import AppLayout from '@/layouts/app-layout';
 import { BreadcrumbItem, PaginatedData, SharedData, User } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
@@ -28,6 +38,7 @@ import {
     Pencil,
     Search,
     Shield,
+    Sparkles,
     Trash2,
     UserPlus,
     Users,
@@ -113,10 +124,49 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
 
     const handleOpenCreate = () => {
         createForm.reset();
+        createForm.setData({
+            name: '',
+            email: '',
+            nip_nim: '',
+            unit: 'Program Studi Sistem Informasi',
+            role: 'pengusul',
+            password: '',
+            password_confirmation: '',
+        });
         createForm.clearErrors();
         setShowCreatePassword(false);
         setShowCreateConfirmPassword(false);
         setIsCreateOpen(true);
+    };
+
+    const handleCreateRoleChange = (role: string) => {
+        let nextUnit = createForm.data.unit;
+        if (role === 'admin') {
+            nextUnit = 'Biro Perencanaan dan Keuangan ITK';
+        } else if (role === 'staf_keuangan') {
+            nextUnit = 'Subbag Keuangan & Verifikasi FSTI ITK';
+        } else if (role === 'pimpinan') {
+            nextUnit = 'Dekanat FSTI ITK';
+        } else if (role === 'pengusul') {
+            nextUnit = detectProdiFromNim(createForm.data.nip_nim) || 'Program Studi Sistem Informasi';
+        }
+        createForm.setData((prev) => ({
+            ...prev,
+            role: role as any,
+            unit: nextUnit,
+        }));
+    };
+
+    const handleCreateNimChange = (val: string) => {
+        const detected = detectProdiFromNim(val);
+        createForm.setData((prev) => ({
+            ...prev,
+            nip_nim: val,
+            unit: prev.role === 'pengusul' ? (detected || prev.unit) : prev.unit,
+            email: (!prev.email || prev.email.includes('@student.itk.ac.id')) && val.length >= 8 
+                ? `${val}@student.itk.ac.id` 
+                : prev.email,
+        }));
     };
 
     const handleCreateSubmit = (e: React.FormEvent) => {
@@ -139,11 +189,34 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
 
     const handleOpenEdit = (user: UserWithCount) => {
         setSelectedUser(user);
+        let currentUnit = user.unit || '';
+        for (const std of ALL_FSTI_UNITS) {
+            if (user.unit && (user.unit === std || user.unit.toLowerCase() === std.toLowerCase() || user.unit.includes(std.replace('Program Studi ', '')))) {
+                currentUnit = std;
+                break;
+            }
+        }
+        if (!currentUnit && user.unit) {
+            const uLower = user.unit.toLowerCase();
+            if (uLower.includes('keuangan') || uLower.includes('verifikasi')) {
+                currentUnit = 'Subbag Keuangan & Verifikasi FSTI ITK';
+            } else if (uLower.includes('perencanaan') || uLower.includes('biro')) {
+                currentUnit = 'Biro Perencanaan dan Keuangan ITK';
+            } else if (uLower.includes('dekan') || uLower.includes('fakultas') || uLower.includes('pimpinan')) {
+                currentUnit = 'Dekanat FSTI ITK';
+            } else {
+                currentUnit = user.unit;
+            }
+        }
+        if (!currentUnit) {
+            currentUnit = getDefaultUnitForRole(user.role);
+        }
+
         editForm.setData({
             name: user.name,
             email: user.email,
             nip_nim: user.nip_nim || '',
-            unit: user.unit || '',
+            unit: currentUnit,
             role: user.role,
             password: '',
             password_confirmation: '',
@@ -152,6 +225,36 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
         setShowEditPassword(false);
         setShowEditConfirmPassword(false);
         setIsEditOpen(true);
+    };
+
+    const handleEditRoleChange = (role: string) => {
+        let nextUnit = editForm.data.unit;
+        if (role === 'admin') {
+            nextUnit = 'Biro Perencanaan dan Keuangan ITK';
+        } else if (role === 'staf_keuangan') {
+            nextUnit = 'Subbag Keuangan & Verifikasi FSTI ITK';
+        } else if (role === 'pimpinan') {
+            nextUnit = 'Dekanat FSTI ITK';
+        } else if (role === 'pengusul') {
+            nextUnit = detectProdiFromNim(editForm.data.nip_nim) || 'Program Studi Sistem Informasi';
+        }
+        editForm.setData((prev) => ({
+            ...prev,
+            role: role as any,
+            unit: nextUnit,
+        }));
+    };
+
+    const handleEditNimChange = (val: string) => {
+        const detected = detectProdiFromNim(val);
+        editForm.setData((prev) => ({
+            ...prev,
+            nip_nim: val,
+            unit: prev.role === 'pengusul' ? (detected || prev.unit) : prev.unit,
+            email: (!prev.email || prev.email.includes('@student.itk.ac.id')) && val.length >= 8 
+                ? `${val}@student.itk.ac.id` 
+                : prev.email,
+        }));
     };
 
     const handleEditSubmit = (e: React.FormEvent) => {
@@ -253,7 +356,7 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             </span>
                         </div>
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                            Manajemen peran pengusul kegiatan, verifikator keuangan fakultas, dan otorisator anggaran ITK
+                            Manajemen peran pengusul kegiatan (Mahasiswa & Dosen), verifikator keuangan fakultas, dan pimpinan dekanat FSTI ITK
                         </p>
                     </div>
 
@@ -297,7 +400,7 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             <span className="text-2xl font-bold text-sky-700 tabular-nums tracking-tight dark:text-sky-400">
                                 {stats.total_pengusul}
                             </span>
-                            <span className="text-[11px] text-sky-600/80">Dosen & Tendik</span>
+                            <span className="text-[11px] font-medium text-sky-600/80">Mahasiswa & Dosen</span>
                         </div>
                     </div>
 
@@ -313,7 +416,7 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             <span className="text-2xl font-bold text-indigo-700 tabular-nums tracking-tight dark:text-indigo-400">
                                 {stats.total_staf}
                             </span>
-                            <span className="text-[11px] text-indigo-600/80">Tim SBM & SAKTI</span>
+                            <span className="text-[11px] font-medium text-indigo-600/80">Subbag Keuangan & Verifikasi</span>
                         </div>
                     </div>
 
@@ -329,7 +432,7 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             <span className="text-2xl font-bold text-emerald-700 tabular-nums tracking-tight dark:text-emerald-400">
                                 {stats.total_pimpinan}
                             </span>
-                            <span className="text-[11px] text-emerald-600/80">Otorisator SK</span>
+                            <span className="text-[11px] font-medium text-emerald-600/80">Dekanat FSTI ITK</span>
                         </div>
                     </div>
                 </div>
@@ -371,7 +474,7 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                                 { id: 'pengusul', label: `Pengusul (${stats.total_pengusul})` },
                                 { id: 'staf_keuangan', label: `Staf Keuangan (${stats.total_staf})` },
                                 { id: 'pimpinan', label: `Pimpinan (${stats.total_pimpinan})` },
-                                { id: 'admin', label: 'Admin' },
+                                { id: 'admin', label: `Admin (${stats.total_admin || 0})` },
                             ].map((tab) => (
                                 <button
                                     key={tab.id}
@@ -563,13 +666,16 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
 
                             {/* Email */}
                             <div className="space-y-1.5">
-                                <Label htmlFor="create-email" className="text-xs font-medium">
-                                    Alamat Email ITK / Kampus <span className="text-destructive">*</span>
-                                </Label>
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="create-email" className="text-xs font-medium">
+                                        Alamat Email ITK / Kampus <span className="text-destructive">*</span>
+                                    </Label>
+                                    <span className="text-[10px] text-muted-foreground">Mahasiswa: [NIM]@student.itk.ac.id</span>
+                                </div>
                                 <Input
                                     id="create-email"
                                     type="email"
-                                    placeholder="Contoh: ahmad.dahlan@itk.ac.id"
+                                    placeholder="Contoh: 10231080@student.itk.ac.id"
                                     value={createForm.data.email}
                                     onChange={(e) => createForm.setData('email', e.target.value)}
                                     className="h-8 text-xs"
@@ -583,16 +689,25 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             {/* NIP & Peran Grid */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="create-nip" className="text-xs font-medium">
-                                        NIP / NIDN / NIM
-                                    </Label>
+                                    <div className="flex items-center justify-between">
+                                        <Label htmlFor="create-nip" className="text-xs font-medium">
+                                            NIP / NIDN / NIM
+                                        </Label>
+                                        <span className="text-[10px] text-muted-foreground">Awalan 10 = SI, 11 = IF</span>
+                                    </div>
                                     <Input
                                         id="create-nip"
-                                        placeholder="Contoh: 198507142010121002"
+                                        placeholder="Contoh: 10231080"
                                         value={createForm.data.nip_nim}
-                                        onChange={(e) => createForm.setData('nip_nim', e.target.value)}
+                                        onChange={(e) => handleCreateNimChange(e.target.value)}
                                         className="h-8 text-xs font-mono"
                                     />
+                                    {detectProdiFromNim(createForm.data.nip_nim) && (
+                                        <p className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                                            <Sparkles className="size-3 shrink-0" />
+                                            <span>Prodi otomatis: <strong>{detectProdiFromNim(createForm.data.nip_nim)}</strong></span>
+                                        </p>
+                                    )}
                                     {createForm.errors.nip_nim && (
                                         <p className="text-destructive text-[11px]">{createForm.errors.nip_nim}</p>
                                     )}
@@ -605,14 +720,14 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                                     <select
                                         id="create-role"
                                         value={createForm.data.role}
-                                        onChange={(e) => createForm.setData('role', e.target.value as any)}
+                                        onChange={(e) => handleCreateRoleChange(e.target.value)}
                                         className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
                                         required
                                     >
-                                        <option value="pengusul">Pengusul (Dosen / Tendik)</option>
-                                        <option value="staf_keuangan">Staf Keuangan (Verifikator)</option>
-                                        <option value="pimpinan">Pimpinan / Pejabat (Otorisator)</option>
-                                        <option value="admin">Administrator Keuangan Pusat</option>
+                                        <option value="pengusul">Prodi / Pengusul (Mahasiswa & Dosen)</option>
+                                        <option value="staf_keuangan">Staf Keuangan Fakultas (Subbag Keuangan & Verifikasi)</option>
+                                        <option value="pimpinan">Pimpinan / Pejabat (Dekanat FSTI ITK)</option>
+                                        <option value="admin">Administrator Sistem (Biro Perencanaan dan Keuangan ITK)</option>
                                     </select>
                                     {createForm.errors.role && (
                                         <p className="text-destructive text-[11px]">{createForm.errors.role}</p>
@@ -620,18 +735,35 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                                 </div>
                             </div>
 
-                            {/* Unit Kerja */}
+                            {/* Unit Kerja Dropdown */}
                             <div className="space-y-1.5">
-                                <Label htmlFor="create-unit" className="text-xs font-medium">
-                                    Unit Kerja / Jurusan / Fakultas
-                                </Label>
-                                <Input
-                                    id="create-unit"
-                                    placeholder="Contoh: Fakultas Ilmu Komputer (Prodi Informatika)"
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="create-unit" className="text-xs font-medium">
+                                        Unit Kerja / Program Studi / Fakultas <span className="text-destructive">*</span>
+                                    </Label>
+                                    <span className="text-[10px] text-muted-foreground">Pilih Program Studi Asal</span>
+                                </div>
+                                <Select
                                     value={createForm.data.unit}
-                                    onChange={(e) => createForm.setData('unit', e.target.value)}
-                                    className="h-8 text-xs"
-                                />
+                                    onValueChange={(val) => createForm.setData('unit', val)}
+                                >
+                                    <SelectTrigger id="create-unit" className="h-8 text-xs bg-background">
+                                        <SelectValue placeholder="Pilih Program Studi / Unit" />
+                                    </SelectTrigger>
+                                    <SelectContent className="max-h-72">
+                                        {USER_UNITS_STRUCTURE.map((group) => (
+                                            <SelectGroup key={group.group}>
+                                                <SelectLabel className="text-[11px] font-bold text-primary">{group.group}</SelectLabel>
+                                                {group.units.map((u) => (
+                                                    <SelectItem key={u.name} value={u.name} className="text-xs">
+                                                        <span>{u.name}</span>
+                                                        {u.desc && <span className="text-muted-foreground ml-1.5 font-normal">({u.desc})</span>}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 {createForm.errors.unit && (
                                     <p className="text-destructive text-[11px]">{createForm.errors.unit}</p>
                                 )}
@@ -796,15 +928,24 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                             {/* NIP & Peran Grid */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="edit-nip" className="text-xs font-medium">
-                                        NIP / NIDN / NIM
-                                    </Label>
+                                    <div className="flex items-center justify-between">
+                                        <Label htmlFor="edit-nip" className="text-xs font-medium">
+                                            NIP / NIDN / NIM
+                                        </Label>
+                                        <span className="text-[10px] text-muted-foreground">Awalan 10 = SI, 11 = IF</span>
+                                    </div>
                                     <Input
                                         id="edit-nip"
                                         value={editForm.data.nip_nim}
-                                        onChange={(e) => editForm.setData('nip_nim', e.target.value)}
+                                        onChange={(e) => handleEditNimChange(e.target.value)}
                                         className="h-8 text-xs font-mono"
                                     />
+                                    {detectProdiFromNim(editForm.data.nip_nim) && (
+                                        <p className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
+                                            <Sparkles className="size-3 shrink-0" />
+                                            <span>Prodi otomatis: <strong>{detectProdiFromNim(editForm.data.nip_nim)}</strong></span>
+                                        </p>
+                                    )}
                                     {editForm.errors.nip_nim && (
                                         <p className="text-destructive text-[11px]">{editForm.errors.nip_nim}</p>
                                     )}
@@ -817,14 +958,14 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                                     <select
                                         id="edit-role"
                                         value={editForm.data.role}
-                                        onChange={(e) => editForm.setData('role', e.target.value as any)}
+                                        onChange={(e) => handleEditRoleChange(e.target.value)}
                                         className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs text-foreground shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
                                         required
                                     >
-                                        <option value="pengusul">Pengusul (Dosen / Tendik)</option>
-                                        <option value="staf_keuangan">Staf Keuangan (Verifikator)</option>
-                                        <option value="pimpinan">Pimpinan / Pejabat (Otorisator)</option>
-                                        <option value="admin">Administrator Keuangan Pusat</option>
+                                        <option value="pengusul">Prodi / Pengusul (Mahasiswa & Dosen)</option>
+                                        <option value="staf_keuangan">Staf Keuangan Fakultas (Subbag Keuangan & Verifikasi)</option>
+                                        <option value="pimpinan">Pimpinan / Pejabat (Dekanat FSTI ITK)</option>
+                                        <option value="admin">Administrator Sistem (Biro Perencanaan dan Keuangan ITK)</option>
                                     </select>
                                     {editForm.errors.role && (
                                         <p className="text-destructive text-[11px]">{editForm.errors.role}</p>
@@ -832,17 +973,40 @@ export default function PenggunaIndex({ users, filters, stats }: PenggunaIndexPr
                                 </div>
                             </div>
 
-                            {/* Unit Kerja */}
+                            {/* Unit Kerja Dropdown */}
                             <div className="space-y-1.5">
-                                <Label htmlFor="edit-unit" className="text-xs font-medium">
-                                    Unit Kerja / Jurusan / Fakultas
-                                </Label>
-                                <Input
-                                    id="edit-unit"
+                                <div className="flex items-center justify-between">
+                                    <Label htmlFor="edit-unit" className="text-xs font-medium">
+                                        Unit Kerja / Program Studi / Fakultas <span className="text-destructive">*</span>
+                                    </Label>
+                                    <span className="text-[10px] text-muted-foreground">Pilih Program Studi Asal</span>
+                                </div>
+                                <Select
                                     value={editForm.data.unit}
-                                    onChange={(e) => editForm.setData('unit', e.target.value)}
-                                    className="h-8 text-xs"
-                                />
+                                    onValueChange={(val) => editForm.setData('unit', val)}
+                                >
+                                    <SelectTrigger id="edit-unit" className="h-8 text-xs bg-background">
+                                        <SelectValue placeholder="Pilih Program Studi / Unit" />
+                                    </SelectTrigger>
+                                    <SelectContent className="max-h-72">
+                                        {editForm.data.unit && !ALL_FSTI_UNITS.includes(editForm.data.unit) && (
+                                            <SelectItem value={editForm.data.unit} className="text-xs font-medium text-amber-600">
+                                                {editForm.data.unit}
+                                            </SelectItem>
+                                        )}
+                                        {USER_UNITS_STRUCTURE.map((group) => (
+                                            <SelectGroup key={group.group}>
+                                                <SelectLabel className="text-[11px] font-bold text-primary">{group.group}</SelectLabel>
+                                                {group.units.map((u) => (
+                                                    <SelectItem key={u.name} value={u.name} className="text-xs">
+                                                        <span>{u.name}</span>
+                                                        {u.desc && <span className="text-muted-foreground ml-1.5 font-normal">({u.desc})</span>}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectGroup>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 {editForm.errors.unit && (
                                     <p className="text-destructive text-[11px]">{editForm.errors.unit}</p>
                                 )}

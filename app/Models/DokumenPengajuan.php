@@ -16,17 +16,57 @@ class DokumenPengajuan extends Model
 
     protected $table = 'dokumen_pengajuans';
 
+    public const UNITS = [
+        'Jurusan Sains dan Analitika Data',
+        'Jurusan Teknik Elektro, Informatika, dan Bisnis',
+        'Program Studi Fisika',
+        'Program Studi Matematika',
+        'Program Studi Statistika',
+        'Program Studi Ilmu Aktuaria',
+        'Program Studi Teknik Elektro',
+        'Program Studi Sistem Informasi',
+        'Program Studi Informatika',
+        'Program Studi Bisnis Digital',
+        'Program Studi Teknik Biomedis',
+        'Program Studi Magister Manajemen Teknologi',
+        'Laboratorium Fisika Lanjut',
+        'Laboratorium Fisika Dasar',
+        'Laboratorium Komputasi dan Data',
+        'Laboratorium Sistem Cerdas',
+        'Laboratorium Inovasi Digital',
+        'Gugus Jaminan Mutu (GJM) Fakultas',
+        'Kemahasiswaan',
+        'FAKULTAS',
+    ];
+
+    public const IKU_LIST = [
+        'IKU 1: Lulusan Mendapat Pekerjaan yang Layak',
+        'IKU 2: Mahasiswa Mendapat Pengalaman di Luar Kampus',
+        'IKU 3: Dosen Berkegiatan di Luar Kampus',
+        'IKU 4: Praktisi Mengajar di Dalam Kampus / Kualifikasi Dosen',
+        'IKU 5: Hasil Riset & Pengabdian Masyarakat Diterapkan',
+        'IKU 6: Program Studi Bekerjasama dengan Mitra Kelas Dunia',
+        'IKU 7: Kelas Kolaboratif dan Partisipatif',
+        'IKU 8: Program Studi Terakreditasi Internasional / Unggul',
+    ];
+
     protected $fillable = [
         'user_id',
         'nomor_pengajuan',
         'nama_kegiatan',
+        'unit_pengusul',
         'jenis_anggaran',
+        'kode_akun',
+        'iku_target',
         'uraian',
         'tgl_pelaksanaan',
         'total_usulan',
         'rab_items',
         'file_proposal',
+        'file_pendukung',
         'status_terkini',
+        'keputusan_pimpinan',
+        'catatan_pimpinan',
     ];
 
     protected $appends = [
@@ -34,7 +74,13 @@ class DokumenPengajuan extends Model
         'id_user',
         'file_proposal_url',
         'has_file_proposal',
+        'file_pendukung_url',
+        'has_file_pendukung',
         'can_delete',
+        'has_bukti_spj',
+        'jumlah_bukti_spj',
+        'is_spj_revision',
+        'has_been_approved',
     ];
 
     protected function casts(): array
@@ -71,6 +117,20 @@ class DokumenPengajuan extends Model
         return ! empty($this->file_proposal);
     }
 
+    public function getFilePendukungUrlAttribute(): ?string
+    {
+        if (! $this->file_pendukung) {
+            return null;
+        }
+
+        return route('dokumen-pengajuan.pendukung.view', $this->id);
+    }
+
+    public function getHasFilePendukungAttribute(): bool
+    {
+        return ! empty($this->file_pendukung);
+    }
+
     public function getCanDeleteAttribute(): bool
     {
         $user = auth()->user();
@@ -90,6 +150,63 @@ class DokumenPengajuan extends Model
             DocumentStatus::Diajukan,
             DocumentStatus::PerluRevisi,
         ]);
+    }
+
+    public function getHasBuktiSpjAttribute(): bool
+    {
+        if ($this->relationLoaded('buktiPengeluarans')) {
+            return $this->buktiPengeluarans->isNotEmpty();
+        }
+
+        return $this->buktiPengeluarans()->exists();
+    }
+
+    public function getJumlahBuktiSpjAttribute(): int
+    {
+        if ($this->relationLoaded('buktiPengeluarans')) {
+            return $this->buktiPengeluarans->count();
+        }
+
+        return $this->buktiPengeluarans()->count();
+    }
+
+    /**
+     * Check if the document has ever passed approval stage.
+     */
+    public function getHasBeenApprovedAttribute(): bool
+    {
+        if ($this->keputusan_pimpinan === 'Disetujui') {
+            return true;
+        }
+
+        if ($this->relationLoaded('statusTrackings')) {
+            return $this->statusTrackings->contains(function ($st) {
+                $val = $st->tahap instanceof DocumentStatus ? $st->tahap->value : (string) $st->tahap;
+                return in_array($val, [
+                    DocumentStatus::Disetujui->value,
+                    DocumentStatus::SpjDiverifikasi->value,
+                    DocumentStatus::DiteruskanPPK->value,
+                    DocumentStatus::DiprosesSakti->value,
+                    DocumentStatus::DanaCair->value,
+                ], true);
+            });
+        }
+
+        return $this->statusTrackings()->whereIn('tahap', [
+            DocumentStatus::Disetujui->value,
+            DocumentStatus::SpjDiverifikasi->value,
+            DocumentStatus::DiteruskanPPK->value,
+            DocumentStatus::DiprosesSakti->value,
+            DocumentStatus::DanaCair->value,
+        ])->exists();
+    }
+
+    /**
+     * Determine if current Perlu Revisi state is specifically for SPJ receipt corrections.
+     */
+    public function getIsSpjRevisionAttribute(): bool
+    {
+        return $this->status_terkini === DocumentStatus::PerluRevisi && $this->has_been_approved;
     }
 
     /**
@@ -155,8 +272,12 @@ class DokumenPengajuan extends Model
     /**
      * Filter documents accessible by the given user.
      */
-    public function scopeAccessibleBy(Builder $query, User $user): Builder
+    public function scopeAccessibleBy(Builder $query, ?User $user = null): Builder
     {
+        if (! $user) {
+            return $query;
+        }
+
         if ($user->isPengusul()) {
             return $query->where('user_id', $user->id);
         }
@@ -176,6 +297,8 @@ class DokumenPengajuan extends Model
         return $query->where(function (Builder $q) use ($search) {
             $q->where('nomor_pengajuan', 'like', "%{$search}%")
                 ->orWhere('nama_kegiatan', 'like', "%{$search}%")
+                ->orWhere('unit_pengusul', 'like', "%{$search}%")
+                ->orWhere('iku_target', 'like', "%{$search}%")
                 ->orWhere('jenis_anggaran', 'like', "%{$search}%")
                 ->orWhereHas('user', function (Builder $userQuery) use ($search) {
                     $userQuery->where('name', 'like', "%{$search}%")
@@ -194,6 +317,18 @@ class DokumenPengajuan extends Model
         }
 
         return $query->where('status_terkini', $status);
+    }
+
+    /**
+     * Scope to filter by unit pengusul.
+     */
+    public function scopeWithUnit(Builder $query, ?string $unit): Builder
+    {
+        if (empty($unit) || $unit === 'all') {
+            return $query;
+        }
+
+        return $query->where('unit_pengusul', $unit);
     }
 
     /**

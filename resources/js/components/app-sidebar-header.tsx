@@ -36,14 +36,9 @@ import { useEffect, useState } from 'react';
 export function AppSidebarHeader({ breadcrumbs: _breadcrumbs = [] }: { breadcrumbs?: BreadcrumbItemType[] }) {
     const { auth } = usePage<SharedData>().props;
     const user = auth?.user;
-    const { preferences } = usePreferences();
+    const { preferences, setPreference, resolvedThemeMode } = usePreferences();
 
-    const [isDark, setIsDark] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
-
-    useEffect(() => {
-        setIsDark(document.documentElement.classList.contains('dark'));
-    }, []);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -57,15 +52,18 @@ export function AppSidebarHeader({ breadcrumbs: _breadcrumbs = [] }: { breadcrum
     }, []);
 
     const toggleTheme = () => {
-        const nextDark = !isDark;
-        setIsDark(nextDark);
-        if (nextDark) {
-            document.documentElement.classList.add('dark');
-            localStorage.setItem('appearance', 'dark');
-        } else {
-            document.documentElement.classList.remove('dark');
-            localStorage.setItem('appearance', 'light');
+        const nextMode = resolvedThemeMode === 'dark' ? 'light' : 'dark';
+        setPreference('themeMode', nextMode);
+        try {
+            localStorage.setItem('appearance', nextMode);
+            const prefs = localStorage.getItem('dashboard_preferences');
+            const parsed = prefs ? JSON.parse(prefs) : {};
+            parsed.themeMode = nextMode;
+            localStorage.setItem('dashboard_preferences', JSON.stringify(parsed));
+        } catch {
+            // ignore
         }
+        document.documentElement.classList.toggle('dark', nextMode === 'dark');
     };
 
     const getInitials = (name?: string) => {
@@ -178,7 +176,7 @@ export function AppSidebarHeader({ breadcrumbs: _breadcrumbs = [] }: { breadcrum
                                 Simulasi Peran (Live Switcher)
                             </DropdownMenuLabel>
                             <DropdownMenuItem
-                                onClick={() => switchRole('mahasiswa', 'mahasiswa@itk.ac.id')}
+                                onClick={() => switchRole('mahasiswa', '10231080@student.itk.ac.id')}
                                 className="flex items-center justify-between px-2.5 py-2 cursor-pointer rounded-lg text-xs"
                             >
                                 <div className="flex items-center gap-2.5">
@@ -186,8 +184,8 @@ export function AppSidebarHeader({ breadcrumbs: _breadcrumbs = [] }: { breadcrum
                                         <GraduationCap className="size-4" />
                                     </div>
                                     <div>
-                                        <div className="font-semibold text-foreground">1. Mahasiswa (Pengaju)</div>
-                                        <div className="text-[10px] text-muted-foreground">Raihan Iqbal (NIM: 10211068)</div>
+                                        <div className="font-semibold text-foreground">1. Mahasiswa (Pengusul)</div>
+                                        <div className="text-[10px] text-muted-foreground">10231080@student.itk.ac.id (Prodi SI)</div>
                                     </div>
                                 </div>
                                 {user?.role === 'pengusul' && <Check className="size-4 text-emerald-600 shrink-0" />}
@@ -255,9 +253,9 @@ export function AppSidebarHeader({ breadcrumbs: _breadcrumbs = [] }: { breadcrum
                         size="icon"
                         onClick={toggleTheme}
                         className="text-muted-foreground hover:text-foreground hover:bg-muted size-8 rounded-lg cursor-pointer"
-                        title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                        title={resolvedThemeMode === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                     >
-                        {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                        {resolvedThemeMode === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
                     </Button>
 
                     {/* Account Switcher Dropdown */}

@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { NotificationItem, SharedData } from '@/types';
 import { Link, router, usePage } from '@inertiajs/react';
-import { Bell, BellOff, CheckCheck, ChevronRight, FileText, Sparkles } from 'lucide-react';
+import { Bell, BellOff, CheckCheck, CheckCircle2, ChevronRight, Clock, FileText, Receipt, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export function NotificationDropdown() {
@@ -85,7 +85,13 @@ export function NotificationDropdown() {
                         <div className="bg-primary/10 text-primary flex size-6 items-center justify-center rounded-md">
                             <Sparkles className="size-3.5" />
                         </div>
-                        <span className="text-foreground text-xs font-semibold">Notifikasi Proposal Masuk</span>
+                        <span className="text-foreground text-xs font-semibold">
+                            {userRole === 'pengusul'
+                                ? 'Notifikasi Usulan & SPJ'
+                                : userRole === 'pimpinan'
+                                  ? 'Dokumen Menunggu SK & Persetujuan'
+                                  : 'Notifikasi Proposal & SPJ Masuk'}
+                        </span>
                         {unreadCount > 0 && (
                             <Badge variant="destructive" className="h-5 px-1.5 text-[10px] font-semibold">
                                 {unreadCount} Baru
@@ -113,12 +119,27 @@ export function NotificationDropdown() {
                             <div className="bg-muted/60 text-muted-foreground mb-2 flex size-10 items-center justify-center rounded-full">
                                 <BellOff className="size-5" />
                             </div>
-                            <span className="text-foreground text-xs font-semibold">Belum Ada Proposal Masuk</span>
-                            <span className="text-muted-foreground mt-0.5 text-[11px]">Tidak ada proposal baru dalam status diajukan saat ini.</span>
+                            <span className="text-foreground text-xs font-semibold">
+                                {userRole === 'pengusul'
+                                    ? 'Belum Ada Notifikasi'
+                                    : userRole === 'pimpinan'
+                                      ? 'Tidak Ada Dokumen Menunggu SK'
+                                      : 'Belum Ada Proposal atau SPJ Masuk'}
+                            </span>
+                            <span className="text-muted-foreground mt-0.5 text-[11px]">
+                                {userRole === 'pengusul'
+                                    ? 'Belum ada pembaruan status usulan atau persetujuan SPJ saat ini.'
+                                    : userRole === 'pimpinan'
+                                      ? 'Tidak ada usulan berkas dalam antrean Menunggu SK / Penetapan Universitas saat ini.'
+                                      : 'Tidak ada proposal atau berkas SPJ baru dalam antrean verifikasi saat ini.'}
+                            </span>
                         </div>
                     ) : (
                         notifications.map((item: NotificationItem) => {
                             const isUnread = !readIds.includes(item.id);
+                            const isSpj = item.type === 'spj_diverifikasi' || item.status_terkini === 'SPJ Diterima & Diverifikasi';
+                            const isApproved = item.type === 'approved_upload_spj' || item.type === 'proposal_disetujui' || item.status_terkini === 'Disetujui, Kegiatan Berjalan';
+                            const isNeedsApproval = item.type === 'needs_approval' || item.status_terkini === 'Menunggu SK / Penetapan Universitas' || item.status_terkini === 'Verifikasi Fakultas' || item.type === 'new_proposal' || item.type === 'verifikasi_fakultas';
 
                             return (
                                 <DropdownMenuItem
@@ -128,24 +149,91 @@ export function NotificationDropdown() {
                                         router.visit(item.url);
                                     }}
                                     className={`focus:bg-muted/60 flex cursor-pointer items-start gap-2.5 px-3.5 py-3 transition-colors ${
-                                        isUnread ? 'bg-primary/5 hover:bg-primary/10' : 'hover:bg-muted/40'
+                                        isSpj
+                                            ? isUnread
+                                                ? 'bg-purple-500/10 hover:bg-purple-500/15 dark:bg-purple-950/30'
+                                                : 'hover:bg-muted/40'
+                                            : isApproved
+                                              ? isUnread
+                                                  ? 'bg-emerald-500/10 hover:bg-emerald-500/15 dark:bg-emerald-950/30'
+                                                  : 'hover:bg-muted/40'
+                                              : isNeedsApproval
+                                                ? isUnread
+                                                    ? 'bg-amber-500/10 hover:bg-amber-500/15 dark:bg-amber-950/30'
+                                                    : 'hover:bg-muted/40'
+                                                : isUnread
+                                                  ? 'bg-primary/5 hover:bg-primary/10'
+                                                  : 'hover:bg-muted/40'
                                     }`}
                                 >
                                     <div
                                         className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg ${
-                                            isUnread ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'bg-muted text-muted-foreground'
+                                            isSpj
+                                                ? 'bg-purple-500/20 text-purple-600 dark:text-purple-400'
+                                                : isApproved
+                                                  ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400'
+                                                  : isNeedsApproval
+                                                    ? 'bg-amber-500/20 text-amber-600 dark:text-amber-400'
+                                                    : isUnread
+                                                      ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                                                      : 'bg-muted text-muted-foreground'
                                         }`}
                                     >
-                                        <FileText className="size-4" />
+                                        {isSpj ? (
+                                            <Receipt className="size-4" />
+                                        ) : isApproved ? (
+                                            <CheckCircle2 className="size-4" />
+                                        ) : isNeedsApproval ? (
+                                            <Clock className="size-4" />
+                                        ) : (
+                                            <FileText className="size-4" />
+                                        )}
                                     </div>
 
                                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                                         <div className="flex items-center justify-between gap-1">
-                                            <span className="font-mono text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                                            <span
+                                                className={`font-mono text-[10px] font-bold ${
+                                                    isSpj
+                                                        ? 'text-purple-600 dark:text-purple-400'
+                                                        : isApproved
+                                                          ? 'text-emerald-600 dark:text-emerald-400'
+                                                          : isNeedsApproval
+                                                            ? 'text-amber-600 dark:text-amber-400'
+                                                            : 'text-indigo-600 dark:text-indigo-400'
+                                                }`}
+                                            >
                                                 {item.nomor_pengajuan}
                                             </span>
                                             <span className="text-muted-foreground shrink-0 text-[10px]">{item.time_ago}</span>
                                         </div>
+
+                                        {isSpj ? (
+                                            <div className="space-y-0.5">
+                                                <p className="text-[11px] font-bold text-purple-700 dark:text-purple-400 flex items-center gap-1">
+                                                    <Receipt className="size-3 shrink-0" />
+                                                    <span>Tahap 6: SPJ Diterima &amp; Siap Diverifikasi</span>
+                                                </p>
+                                                <p className="text-[10px] text-purple-900/90 dark:text-purple-300 font-medium leading-tight">
+                                                    Tindakan: Periksa kuitansi &rarr; Tentukan <strong>Diteruskan ke PPK</strong> atau <strong>Perlu Revisi</strong>
+                                                </p>
+                                            </div>
+                                        ) : isApproved ? (
+                                            <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                                                <CheckCircle2 className="size-3 shrink-0" />
+                                                <span>{item.title}</span>
+                                            </p>
+                                        ) : isNeedsApproval ? (
+                                            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                                                <Clock className="size-3 shrink-0" />
+                                                <span>{item.title}</span>
+                                            </p>
+                                        ) : (
+                                            <p className="text-[11px] font-bold text-primary flex items-center gap-1">
+                                                <FileText className="size-3 shrink-0" />
+                                                <span>{item.title}</span>
+                                            </p>
+                                        )}
 
                                         <p className="text-foreground line-clamp-1 text-xs font-semibold">{item.nama_kegiatan}</p>
 
@@ -159,9 +247,33 @@ export function NotificationDropdown() {
                                         </div>
 
                                         <div className="mt-1 flex items-center gap-1.5">
-                                            <span className="py-0.2 inline-flex items-center rounded-md border border-blue-200 bg-blue-500/10 px-1.5 text-[9px] font-semibold text-blue-600 dark:border-blue-900 dark:text-blue-400">
-                                                {item.status_terkini}
-                                            </span>
+                                            {isSpj ? (
+                                                <span className="py-0.5 inline-flex items-center gap-1 rounded-md border border-purple-400 bg-purple-500/20 px-2 text-[9px] font-bold text-purple-800 dark:border-purple-700 dark:text-purple-200">
+                                                    <Receipt className="size-2.5" />
+                                                    Verifikasi: Teruskan ke PPK / Revisi &rarr;
+                                                </span>
+                                            ) : isApproved ? (
+                                                userRole === 'pengusul' ? (
+                                                    <span className="py-0.2 inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-500/15 px-1.5 text-[9px] font-bold text-emerald-700 dark:border-emerald-800 dark:text-emerald-300">
+                                                        <CheckCircle2 className="size-2.5" />
+                                                        Unggah Bukti SPJ Sekarang &rarr;
+                                                    </span>
+                                                ) : (
+                                                    <span className="py-0.2 inline-flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-500/15 px-1.5 text-[9px] font-bold text-emerald-700 dark:border-emerald-800 dark:text-emerald-300">
+                                                        <CheckCircle2 className="size-2.5" />
+                                                        Disetujui Pimpinan &rarr;
+                                                    </span>
+                                                )
+                                            ) : isNeedsApproval ? (
+                                                <span className="py-0.2 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-amber-500/15 px-1.5 text-[9px] font-bold text-amber-700 dark:border-amber-800 dark:text-amber-300">
+                                                    <Clock className="size-2.5" />
+                                                    {item.status_terkini === 'Menunggu SK / Penetapan Universitas' ? 'Perlu SK & Persetujuan Dekanat \u2192' : 'Perlu Verifikasi Berkas \u2192'}
+                                                </span>
+                                            ) : (
+                                                <span className="py-0.2 inline-flex items-center rounded-md border border-blue-200 bg-blue-500/10 px-1.5 text-[9px] font-semibold text-blue-600 dark:border-blue-900 dark:text-blue-400">
+                                                    {item.status_terkini}
+                                                </span>
+                                            )}
                                             {isUnread && <span className="size-1.5 rounded-full bg-rose-500" title="Belum dibaca" />}
                                         </div>
                                     </div>
@@ -176,9 +288,9 @@ export function NotificationDropdown() {
                 {/* Footer link to full proposals page */}
                 <div className="bg-muted/30 p-2 text-center">
                     <Button asChild variant="ghost" size="sm" className="h-7 w-full justify-center gap-1 text-xs">
-                        <Link href={userRole === 'admin' || userRole === 'staf_keuangan' ? '/verifikasi-dokumen' : '/dokumen-pengajuan'}>
+                        <Link href={userRole === 'admin' || userRole === 'staf_keuangan' || userRole === 'pimpinan' ? '/verifikasi-dokumen' : '/dokumen-pengajuan'}>
                             <span>
-                                {userRole === 'admin' || userRole === 'staf_keuangan'
+                                {userRole === 'admin' || userRole === 'staf_keuangan' || userRole === 'pimpinan'
                                     ? 'Buka Menu Verifikasi Dokumen'
                                     : 'Lihat Semua Dokumen Pengajuan'}
                             </span>

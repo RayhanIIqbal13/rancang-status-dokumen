@@ -27,6 +27,9 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+
+            'nip_nim' => ['nullable', 'string', 'max:50'],
+            'unit' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

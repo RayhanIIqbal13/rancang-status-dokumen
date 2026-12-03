@@ -71,6 +71,7 @@ Route::middleware(['auth'])->group(function () {
             'sedang_diproses' => (clone $query)->whereIn('status_terkini', [
                 DocumentStatus::MenungguSK->value,
                 DocumentStatus::SpjDiverifikasi->value,
+                DocumentStatus::DiteruskanPPK->value,
                 DocumentStatus::DiprosesSakti->value,
             ])->count(),
             'disetujui' => (clone $query)->where('status_terkini', DocumentStatus::Disetujui->value)->count(),
@@ -101,9 +102,19 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dokumen-pengajuan/{dokumenPengajuan}/proposal/download', [DokumenPengajuanController::class, 'downloadProposal'])
         ->name('dokumen-pengajuan.proposal.download');
 
+    // Dokumen Pendukung (Poster, Undangan, Detail Kegiatan) preview & download routes
+    Route::get('dokumen-pengajuan/{dokumenPengajuan}/pendukung/view', [DokumenPengajuanController::class, 'viewPendukung'])
+        ->name('dokumen-pengajuan.pendukung.view');
+    Route::get('dokumen-pengajuan/{dokumenPengajuan}/pendukung/download', [DokumenPengajuanController::class, 'downloadPendukung'])
+        ->name('dokumen-pengajuan.pendukung.download');
+
     // Status Tracking update action
     Route::post('dokumen-pengajuan/{dokumenPengajuan}/status', [StatusTrackingController::class, 'store'])
         ->name('dokumen-pengajuan.status.store');
+
+    // Role Pimpinan Review & Decision action
+    Route::post('dokumen-pengajuan/{dokumenPengajuan}/review-pimpinan', [DokumenPengajuanController::class, 'reviewPimpinan'])
+        ->name('dokumen-pengajuan.review-pimpinan');
 
     // Demo Account Quick Switcher (Live Role Presentation Switcher)
     Route::post('demo-switch-user', function (Request $request) {
@@ -116,6 +127,11 @@ Route::middleware(['auth'])->group(function () {
 
         if (! empty($validated['email'])) {
             $user = $query->where('email', $validated['email'])->first();
+            if (! $user && in_array($validated['email'], ['10231080@student.itk.ac.id', 'mahasiswa@itk.ac.id'])) {
+                $user = User::where('email', '10231080@student.itk.ac.id')
+                    ->orWhere('email', 'mahasiswa@itk.ac.id')
+                    ->first();
+            }
         } else {
             $roleKey = match ($validated['role'] ?? 'pengusul') {
                 'mahasiswa', 'pengusul' => UserRole::Pengusul,
@@ -150,14 +166,14 @@ Route::middleware(['auth'])->group(function () {
     Route::get('status-tracking', [StatusTrackingController::class, 'index'])->name('status-tracking.index');
     Route::get('status-tracking/{dokumenPengajuan}', [StatusTrackingController::class, 'show'])->name('status-tracking.show');
 
-    // 4. Verifikasi Dokumen
-    Route::get('verifikasi-dokumen', [VerifikasiDokumenController::class, 'index'])->name('verifikasi-dokumen.index');
+    // 4. Verifikasi Dokumen (Merged into Dokumen Pengajuan Tab)
+    Route::get('verifikasi-dokumen', fn () => redirect()->route('dokumen-pengajuan.index', ['tab' => 'verifikasi']))->name('verifikasi-dokumen.index');
 
-    // 5. Realisasi Anggaran
-    Route::get('realisasi-anggaran', [RealisasiAnggaranController::class, 'index'])->name('realisasi-anggaran.index');
+    // 5. Realisasi Anggaran (Merged into Laporan Keuangan Tab)
+    Route::get('realisasi-anggaran', fn () => redirect()->route('laporan.index', ['tab' => 'realisasi']))->name('realisasi-anggaran.index');
 
-    // 6. Bukti Pengeluaran
-    Route::get('bukti-pengeluaran', [BuktiPengeluaranController::class, 'index'])->name('bukti-pengeluaran.index');
+    // 6. Bukti Pengeluaran (Merged into Laporan Keuangan Tab)
+    Route::get('bukti-pengeluaran', fn () => redirect()->route('laporan.index', ['tab' => 'bukti']))->name('bukti-pengeluaran.index');
 
     // 7. Standar Biaya Masukan (SBM)
     Route::get('standar-biaya', [StandarBiayaController::class, 'index'])->name('standar-biaya.index');
@@ -174,7 +190,11 @@ Route::middleware(['auth'])->group(function () {
     // 9. Reports / Laporan
     Route::get('laporan', [LaporanController::class, 'index'])->name('laporan.index');
 
-    // 10. Global Search API for Command Palette
+    // 10. Pagu & Pengeluaran Anggaran Unit
+    Route::get('pagu-unit', [\App\Http\Controllers\PaguUnitController::class, 'index'])->name('pagu-unit.index');
+    Route::post('pagu-unit', [\App\Http\Controllers\PaguUnitController::class, 'store'])->name('pagu-unit.store');
+
+    // 11. Global Search API for Command Palette
     Route::get('api/search', function (Request $request) {
         $q = trim((string) $request->input('q', ''));
         $user = $request->user();

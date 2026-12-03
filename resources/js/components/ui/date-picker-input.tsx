@@ -129,8 +129,15 @@ export function DatePickerInput({
         }
     };
 
+    const isDateDisabled = (iso: string) => {
+        if (min && iso < min) return true;
+        if (max && iso > max) return true;
+        return false;
+    };
+
     const handleSelectDay = (year: number, month: number, day: number) => {
         const iso = formatDateToIso(year, month, day);
+        if (isDateDisabled(iso)) return;
         onChange(iso);
         setIsOpen(false);
     };
@@ -139,6 +146,7 @@ export function DatePickerInput({
         const target = new Date();
         target.setDate(target.getDate() + daysFromToday);
         const iso = formatDateToIso(target.getFullYear(), target.getMonth(), target.getDate());
+        if (isDateDisabled(iso)) return;
         onChange(iso);
         setViewYear(target.getFullYear());
         setViewMonth(target.getMonth());
@@ -291,12 +299,18 @@ export function DatePickerInput({
                                 const dayNum = daysInPrevMonth - firstDayOfMonth + idx + 1;
                                 const prevMonthIdx = viewMonth === 0 ? 11 : viewMonth - 1;
                                 const prevYear = viewMonth === 0 ? viewYear - 1 : viewYear;
+                                const prevDateIso = formatDateToIso(prevYear, prevMonthIdx, dayNum);
+                                const disabledPrev = isDateDisabled(prevDateIso);
                                 return (
                                     <button
                                         type="button"
                                         key={`prev-${idx}`}
+                                        disabled={disabledPrev}
                                         onClick={() => handleSelectDay(prevYear, prevMonthIdx, dayNum)}
-                                        className="h-7 w-full rounded-md text-[11px] text-muted-foreground/40 hover:bg-muted transition-colors"
+                                        className={cn(
+                                            'h-7 w-full rounded-md text-[11px] text-muted-foreground/40 hover:bg-muted transition-colors',
+                                            disabledPrev && 'opacity-20 cursor-not-allowed hover:bg-transparent'
+                                        )}
                                     >
                                         {dayNum}
                                     </button>
@@ -310,18 +324,21 @@ export function DatePickerInput({
                                 const isSelected = value === dateIso;
                                 const isToday = todayIso === dateIso;
                                 const isSunday = new Date(viewYear, viewMonth, dayNum).getDay() === 0;
+                                const isPastOrDisabled = isDateDisabled(dateIso);
 
                                 return (
                                     <button
                                         type="button"
                                         key={`curr-${dayNum}`}
+                                        disabled={isPastOrDisabled}
                                         onClick={() => handleSelectDay(viewYear, viewMonth, dayNum)}
                                         className={cn(
                                             'h-7 w-full rounded-md text-xs font-medium transition-all relative',
                                             isSelected && 'bg-primary text-primary-foreground font-bold shadow-xs',
                                             !isSelected && isToday && 'ring-1 ring-primary/60 font-semibold text-primary',
-                                            !isSelected && !isToday && isSunday && 'text-destructive hover:bg-destructive/10',
-                                            !isSelected && !isToday && !isSunday && 'hover:bg-muted text-foreground'
+                                            !isSelected && !isToday && isSunday && !isPastOrDisabled && 'text-destructive hover:bg-destructive/10',
+                                            !isSelected && !isToday && !isSunday && !isPastOrDisabled && 'hover:bg-muted text-foreground',
+                                            isPastOrDisabled && 'opacity-25 cursor-not-allowed hover:bg-transparent text-muted-foreground line-through'
                                         )}
                                     >
                                         {dayNum}
@@ -333,42 +350,113 @@ export function DatePickerInput({
                         {/* Quick Action Shortcuts */}
                         <div className="mt-3 pt-2.5 border-t space-y-2">
                             <div className="flex flex-wrap items-center gap-1">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleQuickSelect(0)}
-                                    className="h-6 px-2 text-[10px]"
-                                >
-                                    Hari ini
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleQuickSelect(7)}
-                                    className="h-6 px-2 text-[10px]"
-                                >
-                                    +7 Hari
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleQuickSelect(14)}
-                                    className="h-6 px-2 text-[10px]"
-                                >
-                                    +14 Hari
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => handleQuickSelect(30)}
-                                    className="h-6 px-2 text-[10px]"
-                                >
-                                    +30 Hari
-                                </Button>
+                                {!isDateDisabled(todayIso) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(0)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        Hari ini
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() - 1)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(-1)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        Kemarin (H-1)
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() - 7)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(-7)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        -7 Hari
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() - 14)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(-14)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        -14 Hari
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() - 30)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(-30)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        -30 Hari
+                                    </Button>
+                                )}
+                                {min && !isDateDisabled(min) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            onChange(min);
+                                            const parts = min.split('-');
+                                            if (parts.length === 3) {
+                                                setViewYear(parseInt(parts[0], 10));
+                                                setViewMonth(parseInt(parts[1], 10) - 1);
+                                            }
+                                            setIsOpen(false);
+                                        }}
+                                        className="h-6 px-2 text-[10px] text-primary border-primary/40 font-medium"
+                                    >
+                                        Besok (H+1)
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() + 7)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(7)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        +7 Hari
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() + 14)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(14)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        +14 Hari
+                                    </Button>
+                                )}
+                                {!isDateDisabled(formatDateToIso(now.getFullYear(), now.getMonth(), now.getDate() + 30)) && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => handleQuickSelect(30)}
+                                        className="h-6 px-2 text-[10px]"
+                                    >
+                                        +30 Hari
+                                    </Button>
+                                )}
                             </div>
 
                             <div className="flex items-center justify-between text-[11px] pt-1">

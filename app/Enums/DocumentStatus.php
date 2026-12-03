@@ -10,8 +10,10 @@ enum DocumentStatus: string
     case MenungguSK = 'Menunggu SK / Penetapan Universitas';
     case Disetujui = 'Disetujui, Kegiatan Berjalan';
     case SpjDiverifikasi = 'SPJ Diterima & Diverifikasi';
+    case DiteruskanPPK = 'Diteruskan ke PPK';
     case DiprosesSakti = 'Diproses di SAKTI';
     case DanaCair = 'Dana Cair';
+    case Ditolak = 'Ditolak';
 
     /**
      * Get human-readable Indonesian label.
@@ -33,8 +35,10 @@ enum DocumentStatus: string
             self::MenungguSK => 4,
             self::Disetujui => 5,
             self::SpjDiverifikasi => 6,
-            self::DiprosesSakti => 7,
-            self::DanaCair => 8,
+            self::DiteruskanPPK => 7,
+            self::DiprosesSakti => 8,
+            self::DanaCair => 9,
+            self::Ditolak => 10,
         };
     }
 
@@ -49,9 +53,11 @@ enum DocumentStatus: string
             self::PerluRevisi => 'Terdapat catatan perbaikan; pengusul menerima notifikasi.',
             self::MenungguSK => 'Berkas diteruskan ke universitas; status diperbarui manual.',
             self::Disetujui => 'SK terbit atau alokasi disetujui; pengusul dapat melaksanakan kegiatan.',
-            self::SpjDiverifikasi => 'Bukti digital dan berkas fisik diperiksa.',
-            self::DiprosesSakti => 'Data dicatat manual ke SAKTI dan menunggu persetujuan PPK/BPP.',
+            self::SpjDiverifikasi => 'Bukti digital dan berkas fisik SPJ diperiksa staf keuangan.',
+            self::DiteruskanPPK => 'Berkas SPJ lengkap diteruskan ke Pejabat Pembuat Komitmen (PPK) untuk pengesahan pembayaran.',
+            self::DiprosesSakti => 'Data dicatat manual ke SAKTI dan menunggu penerbitan SP2D.',
             self::DanaCair => 'Realisasi pencairan dicatat; siklus selesai.',
+            self::Ditolak => 'Usulan kegiatan ditolak oleh Pimpinan (Dekanat) dan bersifat final (tidak dapat direvisi).',
         };
     }
 
@@ -65,10 +71,12 @@ enum DocumentStatus: string
             self::VerifikasiFakultas => 'Staf Keuangan',
             self::PerluRevisi => 'Staf Keuangan',
             self::MenungguSK => 'Staf Keuangan',
-            self::Disetujui => 'Staf / Pimpinan',
-            self::SpjDiverifikasi => 'Staf Keuangan',
-            self::DiprosesSakti => 'Staf Keuangan',
-            self::DanaCair => 'Staf Keuangan',
+            self::Disetujui => 'Pimpinan (WD II / Dekan)',
+            self::SpjDiverifikasi => 'Pengusul / Staf Keuangan',
+            self::DiteruskanPPK => 'Staf Keuangan',
+            self::DiprosesSakti => 'Operator SAKTI',
+            self::DanaCair => 'Bendahara Pengeluaran',
+            self::Ditolak => 'Pimpinan (WD II / Dekan)',
         };
     }
 
@@ -84,8 +92,10 @@ enum DocumentStatus: string
             self::MenungguSK => 'Biro Perencanaan & Keuangan Universitas',
             self::Disetujui => 'Pelaksana Kegiatan / Pengusul',
             self::SpjDiverifikasi => 'Subbag Keuangan Fakultas',
-            self::DiprosesSakti => 'PPK / BPP (Operator SAKTI)',
+            self::DiteruskanPPK => 'PPK (Pejabat Pembuat Komitmen)',
+            self::DiprosesSakti => 'Operator SAKTI / BPP',
             self::DanaCair => 'Selesai (Bendahara Pengeluaran)',
+            self::Ditolak => 'Arsip Fakultas / Pengusul',
         };
     }
 
@@ -101,8 +111,10 @@ enum DocumentStatus: string
             self::MenungguSK => 'indigo',
             self::Disetujui => 'emerald',
             self::SpjDiverifikasi => 'purple',
+            self::DiteruskanPPK => 'cyan',
             self::DiprosesSakti => 'orange',
             self::DanaCair => 'teal',
+            self::Ditolak => 'rose',
         };
     }
 
@@ -111,7 +123,15 @@ enum DocumentStatus: string
      */
     public function isCompleted(): bool
     {
-        return $this === self::DanaCair;
+        return $this === self::DanaCair || $this === self::Ditolak;
+    }
+
+    /**
+     * Checks if this status indicates a rejected proposal.
+     */
+    public function isRejected(): bool
+    {
+        return $this === self::Ditolak;
     }
 
     /**
@@ -120,6 +140,35 @@ enum DocumentStatus: string
     public function isRevision(): bool
     {
         return $this === self::PerluRevisi;
+    }
+
+    /**
+     * Get allowed sequential next statuses from this status.
+     *
+     * @return array<DocumentStatus>
+     */
+    public function allowedNextStatuses(): array
+    {
+        return match ($this) {
+            self::Diajukan => [self::VerifikasiFakultas],
+            self::VerifikasiFakultas => [self::MenungguSK, self::PerluRevisi],
+            self::PerluRevisi => [self::VerifikasiFakultas, self::SpjDiverifikasi],
+            self::MenungguSK => [self::Disetujui, self::Ditolak],
+            self::Disetujui => [self::SpjDiverifikasi],
+            self::SpjDiverifikasi => [self::DiteruskanPPK, self::PerluRevisi],
+            self::DiteruskanPPK => [self::DiprosesSakti, self::PerluRevisi],
+            self::DiprosesSakti => [self::DanaCair],
+            self::DanaCair => [],
+            self::Ditolak => [],
+        };
+    }
+
+    /**
+     * Check if transition to target status is valid in sequence.
+     */
+    public function canTransitionSequentiallyTo(DocumentStatus $target): bool
+    {
+        return in_array($target, $this->allowedNextStatuses(), true);
     }
 
     /**

@@ -23,7 +23,7 @@ export interface NavItem {
 
 export interface NotificationItem {
     id: number;
-    type: 'new_proposal' | 'status_action';
+    type: 'new_proposal' | 'status_action' | 'approved_upload_spj' | 'dana_cair' | 'spj_diverifikasi' | 'proposal_disetujui' | 'verifikasi_fakultas' | 'needs_approval' | string;
     title: string;
     nomor_pengajuan: string;
     nama_kegiatan: string;
@@ -72,8 +72,10 @@ export type DocumentStatusType =
     | 'Menunggu SK / Penetapan Universitas'
     | 'Disetujui, Kegiatan Berjalan'
     | 'SPJ Diterima & Diverifikasi'
+    | 'Diteruskan ke PPK'
     | 'Diproses di SAKTI'
-    | 'Dana Cair';
+    | 'Dana Cair'
+    | 'Ditolak';
 
 export interface StatusStageInfo {
     value: DocumentStatusType;
@@ -125,6 +127,9 @@ export interface RealisasiAnggaran {
     tgl_pencairan: string | null;
     status_pencairan: string;
     draf_rekap_spj: string | null;
+    nomor_sp2d?: string | null;
+    kategori_akun?: string | null;
+    catatan?: string | null;
     created_at?: string;
     updated_at?: string;
 }
@@ -156,7 +161,10 @@ export interface DokumenPengajuan {
     id_user: number;
     nomor_pengajuan: string;
     nama_kegiatan: string;
+    unit_pengusul?: string;
     jenis_anggaran: string;
+    kode_akun?: string | null;
+    iku_target?: string | null;
     uraian: string;
     tgl_pelaksanaan: string;
     total_usulan: string | number;
@@ -164,8 +172,17 @@ export interface DokumenPengajuan {
     file_proposal: string | null;
     file_proposal_url?: string | null;
     has_file_proposal?: boolean;
+    file_pendukung?: string | null;
+    file_pendukung_url?: string | null;
+    has_file_pendukung?: boolean;
     can_delete?: boolean;
+    has_bukti_spj?: boolean;
+    jumlah_bukti_spj?: number;
+    is_spj_revision?: boolean;
+    has_been_approved?: boolean;
     status_terkini: DocumentStatusType;
+    keputusan_pimpinan?: string | null;
+    catatan_pimpinan?: string | null;
     created_at: string;
     updated_at: string;
     user?: User;

@@ -78,7 +78,7 @@ flowchart TD
 
 ## ⚡ Fitur Utama
 
-- 📋 **Pengajuan Usulan Proposal & RAB Online (Mahasiswa):** Formulir interaktif dengan unggah berkas PDF terverifikasi (drag & drop, kapasitas hingga 25 MB, multipart FormData aman), pagu PNBP/BOPTN, serta kalkulasi otomatis.
+- 📋 **Pengajuan Usulan Proposal & RAB Online (Mahasiswa):** Formulir interaktif dengan unggah berkas PDF terverifikasi (drag & drop, kapasitas hingga 10 MB, multipart FormData aman), pagu PNBP/BOPTN, serta kalkulasi otomatis.
 - 👁️ **Preview & Tinjau Berkas PDF Proposal & RAB (Tendik & Admin):**
   - Modal peninjauan berkas PDF langsung dalam aplikasi (*inline iframe* & buka tab baru).
   - Terintegrasi langsung pada antrean daftar verifikasi (`/verifikasi-dokumen`) dan di dalam dialog modal pengambilan keputusan status (*Setuju / Revisi / Tolak*).

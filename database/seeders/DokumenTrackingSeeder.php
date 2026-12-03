@@ -21,19 +21,30 @@ class DokumenTrackingSeeder extends Seeder
     public function run(): void
     {
         // 1. Ensure representative users exist (FSTI ITK Capstone roles)
-        // Mahasiswa / Pengusul
-        $mahasiswa = User::updateOrCreate(
-            ['email' => 'mahasiswa@itk.ac.id'],
+        // Mahasiswa / Pengusul (Email Resmi Student ITK: {NIM}@student.itk.ac.id)
+        $studentUser = User::updateOrCreate(
+            ['email' => '10231080@student.itk.ac.id'],
             [
                 'name' => 'Raihan Iqbal',
-                'nip_nim' => '10211068',
+                'nip_nim' => '10231080',
                 'role' => UserRole::Pengusul,
-                'unit' => 'S1 Sistem Informasi - FSTI ITK',
+                'unit' => 'Program Studi Sistem Informasi',
                 'password' => Hash::make('password'),
             ]
         );
 
-        $applicant1 = $mahasiswa;
+        $mahasiswa = User::updateOrCreate(
+            ['email' => 'mahasiswa@itk.ac.id'],
+            [
+                'name' => 'Raihan Iqbal',
+                'nip_nim' => '10231080',
+                'role' => UserRole::Pengusul,
+                'unit' => 'Program Studi Sistem Informasi',
+                'password' => Hash::make('password'),
+            ]
+        );
+
+        $applicant1 = $studentUser;
 
         User::updateOrCreate(
             ['email' => 'pengusul@univ.ac.id'],
@@ -135,6 +146,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant1->id,
                 'nama_kegiatan' => 'Seminar Nasional Kecerdasan Buatan dan Big Data 2026',
                 'jenis_anggaran' => 'BOPTN (Bantuan Operasional PTN)',
+                'kode_akun' => '521211 - Belanja Bahan',
                 'uraian' => 'Penyelenggaraan seminar nasional tahunan bidang AI dengan menghadirkan 2 pakar industri dan 1 akademisi luar negeri.',
                 'tgl_pelaksanaan' => now()->addMonths(2)->format('Y-m-d'),
                 'total_usulan' => 18500000.00,
@@ -159,6 +171,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant2->id,
                 'nama_kegiatan' => 'Workshop Pengembangan Kurikulum Berbasis Akreditasi Internasional IABEE',
                 'jenis_anggaran' => 'PNBP Fakultas',
+                'kode_akun' => '521213 - Belanja Honor Output Kegiatan',
                 'uraian' => 'Pelatihan dan lokakarya penyusunan RPS dan portofolio asesmen OBE untuk akreditasi IABEE prodi S1 Teknik Elektro.',
                 'tgl_pelaksanaan' => now()->addWeeks(6)->format('Y-m-d'),
                 'total_usulan' => 24000000.00,
@@ -191,6 +204,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant1->id,
                 'nama_kegiatan' => 'Pengabdian Masyarakat: Literasi Digital dan IoT untuk UMKM Sentra Kerajinan',
                 'jenis_anggaran' => 'Hibah Pengabdian Masyarakat',
+                'kode_akun' => '521211 - Belanja Bahan',
                 'uraian' => 'Pelatihan digital marketing dan pendampingan implementasi pencatatan pembukuan digital bagi 30 UMKM binaan fakultas.',
                 'tgl_pelaksanaan' => now()->addMonth()->format('Y-m-d'),
                 'total_usulan' => 15000000.00,
@@ -231,6 +245,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant2->id,
                 'nama_kegiatan' => 'Kolaborasi Riset Internasional dan Publikasi Terindeks Scopus Q1',
                 'jenis_anggaran' => 'Dana Riset & Publikasi',
+                'kode_akun' => '522191 - Belanja Jasa Lainnya',
                 'uraian' => 'Riset bersama University of Tokyo mengenai algoritma kompresi sinyal IoT dan penerbitan paper pada jurnal bereputasi.',
                 'tgl_pelaksanaan' => now()->addMonths(3)->format('Y-m-d'),
                 'total_usulan' => 45000000.00,
@@ -270,6 +285,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant1->id,
                 'nama_kegiatan' => 'Bootcamp Pemrograman Web Fullstack Mahasiswa Berprestasi 2026',
                 'jenis_anggaran' => 'Kegiatan Kemahasiswaan',
+                'kode_akun' => '521211 - Belanja Bahan',
                 'uraian' => 'Pelatihan intensif 5 hari persiapan lomba gemastik divisi pengembangan aplikasi perangkat lunak.',
                 'tgl_pelaksanaan' => now()->subDays(1)->format('Y-m-d'),
                 'total_usulan' => 12500000.00,
@@ -317,6 +333,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant2->id,
                 'nama_kegiatan' => 'Kuliah Tamu Praktisi Industri Telekomunikasi 5G & Smart Grid',
                 'jenis_anggaran' => 'BOPTN (Bantuan Operasional PTN)',
+                'kode_akun' => '521213 - Belanja Honor Output Kegiatan',
                 'uraian' => 'Menghadirkan VP Network Infrastructure Telkomsel untuk kuliah tamu mahasiswa tingkat akhir.',
                 'tgl_pelaksanaan' => now()->subWeeks(2)->format('Y-m-d'),
                 'total_usulan' => 8500000.00,
@@ -391,6 +408,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant1->id,
                 'nama_kegiatan' => 'Sertifikasi Kompetensi Cloud Computing AWS Mahasiswa',
                 'jenis_anggaran' => 'RKA-K/L Universitas',
+                'kode_akun' => '521219 - Belanja Barang Non Operasional Lainnya',
                 'uraian' => 'Program sertifikasi internasional AWS Certified Cloud Practitioner untuk 40 mahasiswa berprestasi.',
                 'tgl_pelaksanaan' => now()->subWeeks(3)->format('Y-m-d'),
                 'total_usulan' => 32000000.00,
@@ -454,6 +472,7 @@ class DokumenTrackingSeeder extends Seeder
                 'user_id' => $applicant1->id,
                 'nama_kegiatan' => 'Penyusunan Rencana Strategis (Renstra) Penelitian Fakultas 2026-2030',
                 'jenis_anggaran' => 'BOPTN (Bantuan Operasional PTN)',
+                'kode_akun' => '521211 - Belanja Bahan',
                 'uraian' => 'Konsinyering 3 hari perumusan indikator kinerja utama riset dan peta jalan publikasi fakultas.',
                 'tgl_pelaksanaan' => now()->subMonth()->format('Y-m-d'),
                 'total_usulan' => 28500000.00,
@@ -525,7 +544,11 @@ class DokumenTrackingSeeder extends Seeder
                 'total_realisasi' => 28150000.00,
                 'tgl_pencairan' => now()->subDays(3)->format('Y-m-d'),
                 'status_pencairan' => 'Dana Cair (SP2D Selesai)',
-                'draf_rekap_spj' => 'SPJ lengkap 100% senilai Rp 28.150.000 (Sisa saldo pagu dikembalikan ke kas negara senilai Rp 350.000).',
+                'draf_rekap_spj' => json_encode([
+                    'nomor_sp2d' => 'SP2D-2601892/KEMENKEU/2026',
+                    'kategori_akun' => '521211 - Belanja Bahan',
+                    'catatan' => 'SPJ lengkap 100% senilai Rp 28.150.000 (Sisa saldo pagu dikembalikan ke kas fakultas senilai Rp 350.000).',
+                ]),
             ]
         );
 
@@ -592,6 +615,7 @@ class DokumenTrackingSeeder extends Seeder
                     'user_id' => $userId,
                     'nama_kegiatan' => $title,
                     'jenis_anggaran' => $budgetType,
+                    'kode_akun' => fake()->randomElement(['521211 - Belanja Bahan', '521213 - Belanja Honor Output Kegiatan', '524111 - Belanja Perjalanan Dinas Biasa', '522191 - Belanja Jasa Lainnya', '521111 - Belanja Keperluan Perkantoran']),
                     'uraian' => $desc,
                     'tgl_pelaksanaan' => now()->addWeeks(rand(2, 10))->format('Y-m-d'),
                     'total_usulan' => $total,

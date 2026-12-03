@@ -27,8 +27,9 @@ export default function Welcome() {
         { num: 4, title: 'Menunggu SK', role: 'Staf Keuangan', desc: 'Penyusunan surat tugas dan penetapan keputusan Dekanat' },
         { num: 5, title: 'Disetujui', role: 'Pimpinan', desc: 'Persetujuan resmi Wakil Dekan/Dekan untuk kegiatan' },
         { num: 6, title: 'Verifikasi SPJ', role: 'Staf Keuangan', desc: 'Pemeriksaan bukti riil kuitansi pengeluaran belanja' },
-        { num: 7, title: 'Diproses di SAKTI', role: 'Staf Keuangan', desc: 'Pencatatan nomor SPP/SPM pada modul Kemenkeu' },
-        { num: 8, title: 'Dana Cair', role: 'Staf Keuangan', desc: 'Penerbitan SP2D dan transfer dana tuntas' },
+        { num: 7, title: 'Diteruskan ke PPK', role: 'Staf Keuangan', desc: 'Penyampaian berkas SPJ ke Pejabat Pembuat Komitmen' },
+        { num: 8, title: 'Diproses di SAKTI', role: 'Staf Keuangan', desc: 'Pencatatan nomor SPP/SPM pada modul Kemenkeu' },
+        { num: 9, title: 'Dana Cair', role: 'Staf Keuangan', desc: 'Penerbitan SP2D dan transfer dana tuntas' },
     ];
 
     const handleSearchSubmit = (e: React.FormEvent) => {

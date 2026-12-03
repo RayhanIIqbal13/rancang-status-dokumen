@@ -30,6 +30,7 @@ class VerifikasiDokumenController extends Controller
                 DocumentStatus::PerluRevisi->value,
                 DocumentStatus::MenungguSK->value,
                 DocumentStatus::SpjDiverifikasi->value,
+                DocumentStatus::DiteruskanPPK->value,
                 DocumentStatus::DiprosesSakti->value,
             ])
             ->latest();
@@ -51,6 +52,7 @@ class VerifikasiDokumenController extends Controller
                 DocumentStatus::PerluRevisi->value,
                 DocumentStatus::MenungguSK->value,
                 DocumentStatus::SpjDiverifikasi->value,
+                DocumentStatus::DiteruskanPPK->value,
                 DocumentStatus::DiprosesSakti->value,
             ])->count(),
             'menunggu_verifikasi' => DokumenPengajuan::where('status_terkini', DocumentStatus::VerifikasiFakultas->value)->count(),

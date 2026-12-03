@@ -15,6 +15,10 @@ import {
     ExternalLink,
     FileSpreadsheet,
     FileText,
+    Image as ImageIcon,
+    Maximize2,
+    Minimize2,
+    Paperclip,
     Scale,
     Sparkles,
     X,
@@ -355,7 +359,8 @@ export function ProposalPreviewModal({
     onOpenChange: externalOnOpenChange,
 }: ProposalPreviewModalProps) {
     const [internalOpen, setInternalOpen] = useState(false);
-    const [activeTab, setActiveTab] = useState<'pdf' | 'rab'>('pdf');
+    const [activeTab, setActiveTab] = useState<'pdf' | 'rab' | 'pendukung'>('pdf');
+    const [isFullscreen, setIsFullscreen] = useState(false);
 
 
     const isControlled = externalOpen !== undefined;
@@ -410,10 +415,20 @@ export function ProposalPreviewModal({
         ? route('dokumen-pengajuan.proposal.view', document.id)
         : null;
 
-
     const downloadUrl = document.file_proposal
         ? route('dokumen-pengajuan.proposal.download', document.id)
         : null;
+
+    const previewPendukungUrl = document.file_pendukung
+        ? route('dokumen-pengajuan.pendukung.view', document.id)
+        : null;
+
+    const downloadPendukungUrl = document.file_pendukung
+        ? route('dokumen-pengajuan.pendukung.download', document.id)
+        : null;
+
+    const currentPreviewUrl = activeTab === 'pendukung' ? previewPendukungUrl : previewUrl;
+    const currentDownloadUrl = activeTab === 'pendukung' ? downloadPendukungUrl : downloadUrl;
 
 
     return (
@@ -423,102 +438,85 @@ export function ProposalPreviewModal({
 
             <DialogContent
                 hideCloseButton
-                className="max-w-5xl w-[95vw] h-[92vh] max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-2xl border-border shadow-2xl"
+                onKeyDown={(e) => {
+                    if (e.key === 'Escape' && isFullscreen) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setIsFullscreen(false);
+                    }
+                }}
+                className={`flex flex-col p-0 sm:p-0 gap-0 overflow-hidden border-border shadow-2xl transition-all duration-150 ${
+                    isFullscreen
+                        ? 'fixed inset-0 left-0 top-0 translate-x-0 translate-y-0 w-screen h-[100dvh] max-w-none max-h-screen rounded-none sm:rounded-none border-0 z-50'
+                        : 'w-[98vw] max-w-7xl h-[95vh] max-h-[95vh] rounded-2xl sm:rounded-2xl'
+                }`}
             >
-                {/* Header Section */}
-                <DialogHeader className="p-4 sm:p-5 border-b shrink-0 bg-card">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                        <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
-                                    <FileText className="size-3" />
-                                    Proposal & Rencana Anggaran Biaya (RAB)
-                                </span>
-                                <span className="font-mono text-xs font-bold text-muted-foreground">
-                                    {document.nomor_pengajuan}
-                                </span>
-                                <span className="text-muted-foreground text-xs">•</span>
-                                <span className="text-xs text-muted-foreground">
-                                    Sumber Dana: <strong className="text-foreground">{document.jenis_anggaran}</strong>
-                                </span>
-                            </div>
-                            <DialogTitle className="text-base sm:text-lg font-bold tracking-tight text-foreground line-clamp-1">
+                {/* Header Section - 2 Clean Tiers */}
+                <DialogHeader className="p-3 sm:px-5 sm:py-3.5 border-b shrink-0 bg-card space-y-2.5">
+                    {/* Tier 1: Main Title, Document Badge, and Actions */}
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/10 text-primary border border-primary/20 shrink-0">
+                                <FileText className="size-3.5" />
+                                <span>Proposal & RAB</span>
+                            </span>
+                            <span className="font-mono text-xs font-bold text-muted-foreground bg-muted/60 px-2 py-1 rounded border border-border/50 shrink-0">
+                                {document.nomor_pengajuan}
+                            </span>
+                            <DialogTitle className="text-sm sm:text-base font-bold text-foreground truncate min-w-0">
                                 {document.nama_kegiatan}
                             </DialogTitle>
-                            <DialogDescription className="text-xs text-muted-foreground flex flex-wrap items-center gap-3">
-                                <span>Pengusul: <strong className="text-foreground">{document.user?.name ?? 'Mahasiswa'}</strong> ({document.user?.unit ?? 'FSTI ITK'})</span>
-                                <span>•</span>
-                                <span>Pelaksanaan: {formatDate(document.tgl_pelaksanaan)}</span>
-                                <span>•</span>
-                                <span>Total Usulan: <strong className="text-primary font-bold">{formatCurrency(document.total_usulan)}</strong></span>
-                            </DialogDescription>
+                            <span className="hidden md:inline-flex items-center font-bold text-xs text-primary bg-primary/10 border border-primary/20 px-2.5 py-1 rounded-lg shrink-0 tabular-nums">
+                                {formatCurrency(document.total_usulan)}
+                            </span>
                         </div>
 
-
                         {/* Top Action Buttons */}
-                        <div className="flex items-center gap-2 shrink-0">
-                            {/* Mode Switcher */}
-                            <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs">
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('pdf')}
-                                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors ${
-                                        activeTab === 'pdf'
-                                            ? 'bg-background text-foreground shadow-2xs'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    }`}
-                                >
-                                    <FileText className="size-3.5" />
-                                    <span className="hidden sm:inline">Dokumen PDF</span>
-                                    <span className="sm:hidden">PDF</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('rab')}
-                                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors ${
-                                        activeTab === 'rab'
-                                            ? 'bg-background text-foreground shadow-2xs'
-                                            : 'text-muted-foreground hover:text-foreground'
-                                    }`}
-                                >
-                                    <FileSpreadsheet className="size-3.5" />
-                                    <span className="hidden sm:inline">RAB & Analisis SBM</span>
-                                    <span className="sm:hidden">RAB</span>
-                                </button>
-                            </div>
-
-
-                            {previewUrl && (
-                                <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 text-xs hidden sm:inline-flex">
-                                    <a href={previewUrl} target="_blank" rel="noreferrer" title="Buka berkas di tab baru">
+                        <div className="flex items-center gap-1.5 shrink-0">
+                            {currentPreviewUrl && (
+                                <Button asChild variant="outline" size="sm" className="h-8 px-2.5 gap-1.5 text-xs">
+                                    <a href={currentPreviewUrl} target="_blank" rel="noreferrer" title="Buka berkas di tab baru browser">
                                         <ExternalLink className="size-3.5" />
-                                        <span>Tab Baru</span>
+                                        <span className="hidden sm:inline">Tab Baru</span>
                                     </a>
                                 </Button>
                             )}
 
-
-                            {downloadUrl && (
-                                <Button asChild variant="secondary" size="sm" className="h-8 gap-1.5 text-xs">
-                                    <a href={downloadUrl} download title="Unduh berkas PDF proposal">
+                            {currentDownloadUrl && (
+                                <Button asChild variant="outline" size="sm" className="h-8 px-2.5 gap-1.5 text-xs">
+                                    <a href={currentDownloadUrl} download title="Unduh berkas">
                                         <Download className="size-3.5" />
-                                        <span>Unduh</span>
+                                        <span className="hidden sm:inline">Unduh</span>
                                     </a>
                                 </Button>
                             )}
 
+                            {/* Fullscreen Toggle */}
+                            <Button
+                                type="button"
+                                variant={isFullscreen ? 'default' : 'outline'}
+                                size="sm"
+                                onClick={() => setIsFullscreen(!isFullscreen)}
+                                className={`h-8 px-2.5 gap-1.5 text-xs transition-all ${
+                                    isFullscreen
+                                        ? 'bg-primary text-primary-foreground font-semibold shadow-xs hover:bg-primary/90'
+                                        : 'hover:bg-muted'
+                                }`}
+                                title={isFullscreen ? 'Keluar dari layar penuh (Esc)' : 'Perbesar layar penuh'}
+                            >
+                                {isFullscreen ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
+                                <span className="hidden sm:inline">{isFullscreen ? 'Kecilkan' : 'Layar Penuh'}</span>
+                            </Button>
 
-                            {/* Separator */}
-                            <div className="h-4 w-px bg-border/80 hidden sm:block mx-0.5" />
+                            <div className="h-4 w-px bg-border hidden sm:block mx-0.5" />
 
-
-                            {/* Properly aligned, distinct Close Button */}
+                            {/* Close Button */}
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setIsOpen(false)}
-                                className="h-8 px-2.5 sm:px-3 text-xs gap-1.5 font-medium border-border/80 bg-background hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all rounded-lg"
+                                className="h-8 px-3 text-xs gap-1.5 font-medium border-border/80 bg-background hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 transition-all rounded-lg"
                                 title="Tutup Modal Pratinjau (Esc)"
                             >
                                 <X className="size-3.5" />
@@ -526,54 +524,75 @@ export function ProposalPreviewModal({
                             </Button>
                         </div>
                     </div>
+
+                    {/* Tier 2: Metadata Chips on Left, Mode Switcher Tabs on Right */}
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-1.5 border-t border-border/40 text-xs">
+                        <DialogDescription className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <span>Unit: <strong className="text-foreground">{document.unit_pengusul || document.user?.unit || 'Program Studi FSTI'}</strong></span>
+                            <span>&bull;</span>
+                            <span>Pengusul: <strong className="text-foreground">{document.user?.name ?? 'Mahasiswa'}</strong></span>
+                            <span>&bull;</span>
+                            <span>Pelaksanaan: {formatDate(document.tgl_pelaksanaan)}</span>
+                            {document.iku_target && (
+                                <>
+                                    <span>&bull;</span>
+                                    <span className="truncate max-w-[220px]" title={document.iku_target}>
+                                        Target: <strong className="text-foreground">{document.iku_target}</strong>
+                                    </span>
+                                </>
+                            )}
+                            <span className="md:hidden">&bull;</span>
+                            <span className="md:hidden font-bold text-primary">{formatCurrency(document.total_usulan)}</span>
+                        </DialogDescription>
+
+                        {/* Mode Switcher Tabs */}
+                        <div className="flex items-center rounded-lg border bg-muted/40 p-0.5 text-xs self-start sm:self-auto shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('pdf')}
+                                className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+                                    activeTab === 'pdf'
+                                        ? 'bg-background text-foreground shadow-2xs font-semibold'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                <FileText className="size-3.5 text-blue-600 dark:text-blue-400" />
+                                <span>Proposal & KAK</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('rab')}
+                                className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+                                    activeTab === 'rab'
+                                        ? 'bg-background text-foreground shadow-2xs font-semibold'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                            >
+                                <FileSpreadsheet className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>RAB & Analisis SBM</span>
+                            </button>
+                            {document.file_pendukung && (
+                                <button
+                                    type="button"
+                                    onClick={() => setActiveTab('pendukung')}
+                                    className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
+                                        activeTab === 'pendukung'
+                                            ? 'bg-background text-foreground shadow-2xs font-semibold'
+                                            : 'text-muted-foreground hover:text-foreground'
+                                    }`}
+                                >
+                                    <Paperclip className="size-3.5 text-purple-600 dark:text-purple-400" />
+                                    <span>Dokumen Pendukung</span>
+                                </button>
+                            )}
+                        </div>
+                    </div>
                 </DialogHeader>
 
-
                 {/* Content Body */}
-                <div className="flex-1 overflow-y-auto bg-muted/10 p-4 sm:p-6">
-                    {activeTab === 'pdf' ? (
-                        previewUrl ? (
-                            <div className="h-full flex flex-col gap-3">
-                                <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
-                                    <div className="flex items-center gap-2">
-                                        <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
-                                        <span>Berkas PDF Terverifikasi di Storage Server FSTI ITK</span>
-                                    </div>
-                                    <span className="text-[11px]">Format: Portable Document Format (.PDF)</span>
-                                </div>
-                                <div className="flex-1 min-h-[500px] rounded-xl border border-border overflow-hidden bg-neutral-900 shadow-inner relative">
-                                    <iframe
-                                        src={previewUrl}
-                                        className="w-full h-full min-h-[520px] rounded-xl border-0"
-                                        title={`Proposal PDF ${document.nomor_pengajuan}`}
-                                    />
-                                </div>
-                            </div>
-                        ) : (
-                            <div className="h-full flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-card">
-                                <div className="size-14 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
-                                    <FileText className="size-7" />
-                                </div>
-                                <h3 className="text-base font-semibold text-foreground">
-                                    Berkas PDF Fisik Belum Diunggah
-                                </h3>
-                                <p className="text-xs text-muted-foreground max-w-md mt-1 mb-4 leading-relaxed">
-                                    Pengajuan ini didaftarkan melalui entri data sistem. Anda dapat memeriksa rincian digital RAB dan kepatuhan pagu SBM pada tab berikutnya.
-                                </p>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setActiveTab('rab')}
-                                    className="gap-2 text-xs"
-                                >
-                                    <FileSpreadsheet className="size-3.5" />
-                                    <span>Buka Lembar Rincian RAB Digital</span>
-                                </Button>
-                            </div>
-                        )
-                    ) : (
-                        /* TAB 2: RAB & SBM ANALYSIS SHEET */
-                        <div className="space-y-6 max-w-4xl mx-auto">
+                {activeTab === 'rab' ? (
+                    <div className="flex-1 min-h-0 overflow-y-auto bg-muted/10 p-4 sm:p-6">
+                        <div className={`space-y-6 mx-auto transition-all ${isFullscreen ? 'max-w-6xl' : 'max-w-5xl'}`}>
                             {/* SBM Review Alert Banner */}
                             {isZeroOrEmpty ? (
                                 <div className="p-4 rounded-xl border bg-amber-500/5 border-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
@@ -675,7 +694,7 @@ export function ProposalPreviewModal({
                                         <tbody className="divide-y divide-border">
                                             {isZeroOrEmpty ? (
                                                 <tr>
-                                                    <td colSpan={8} className="py-12 text-center text-muted-foreground bg-muted/5">
+                                                    <td colSpan={7} className="py-12 text-center text-muted-foreground bg-muted/5">
                                                         <div className="size-10 rounded-full bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto mb-2.5">
                                                             <FileSpreadsheet className="size-5" />
                                                         </div>
@@ -700,47 +719,44 @@ export function ProposalPreviewModal({
                                                             {item.uraian}
                                                             <div className="text-[10px] text-muted-foreground">{item.subUraian}</div>
                                                         </td>
-                                                        <td className="py-2.5 px-2 text-center font-mono font-medium">
-                                                            {item.volume} <span className="text-[10px] text-muted-foreground">Orang</span>
-                                                        </td>
-                                                        <td className="py-2.5 px-2 text-center font-mono font-medium">
-                                                            {item.durasi ?? 1} <span className="text-[10px] text-muted-foreground">Jam</span>
+                                                        <td className="py-2.5 px-3 text-center font-mono font-medium">
+                                                            {item.volume}
                                                         </td>
                                                         <td className="py-2.5 px-3 text-muted-foreground text-center">{item.satuan}</td>
                                                         <td className="py-2.5 px-3 text-right tabular-nums">{formatCurrency(item.hargaSatuan)}</td>
                                                         <td className="py-2.5 px-3 text-right font-semibold tabular-nums">{formatCurrency(item.totalBiaya)}</td>
                                                         <td className="py-2.5 px-3 text-center">
                                                             {item.statusSBM === 'melebihi' ? (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
-                                                                    {item.statusText}
-                                                                </span>
-                                                            ) : item.statusSBM === 'maks' ? (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                                    {item.statusText}
-                                                                </span>
-                                                            ) : item.statusSBM === 'standar' ? (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/10 text-blue-600 border border-blue-500/20">
-                                                                    {item.statusText}
-                                                                </span>
-                                                            ) : (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
-                                                                    {item.statusText}
-                                                                </span>
-                                                            )}
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                        </tbody>
-                                        <tfoot className="bg-primary/5 font-bold border-t">
-                                            <tr>
-                                                <td colSpan={6} className="py-3 px-3 text-right text-foreground">
-                                                    TOTAL USULAN ANGGARAN (RAB):
-                                                </td>
-                                                <td className="py-3 px-3 text-right text-primary text-sm font-extrabold tabular-nums">
-                                                    {formatCurrency(document.total_usulan)}
-                                                </td>
-                                                <td className="py-3 px-3 text-center">
+                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                                                                     {item.statusText}
+                                                                 </span>
+                                                             ) : item.statusSBM === 'maks' ? (
+                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                                                     {item.statusText}
+                                                                 </span>
+                                                             ) : item.statusSBM === 'standar' ? (
+                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                                                                     {item.statusText}
+                                                                 </span>
+                                                             ) : (
+                                                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                                                                     {item.statusText}
+                                                                 </span>
+                                                             )}
+                                                         </td>
+                                                     </tr>
+                                                 ))
+                                             )}
+                                         </tbody>
+                                         <tfoot className="bg-primary/5 font-bold border-t">
+                                             <tr>
+                                                 <td colSpan={5} className="py-3 px-3 text-right text-foreground">
+                                                     TOTAL USULAN ANGGARAN (RAB):
+                                                 </td>
+                                                 <td className="py-3 px-3 text-right text-primary text-sm font-extrabold tabular-nums">
+                                                     {formatCurrency(document.total_usulan)}
+                                                 </td>
+                                                 <td className="py-3 px-3 text-center">
                                                     {isZeroOrEmpty ? (
                                                         <span className="inline-flex items-center gap-1 text-[10px] text-amber-600 font-bold px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20">
                                                             <AlertTriangle className="size-3" />
@@ -778,8 +794,116 @@ export function ProposalPreviewModal({
                                 </ul>
                             </div>
                         </div>
-                    )}
-                </div>
+                    </div>
+                ) : activeTab === 'pendukung' ? (
+                    previewPendukungUrl ? (
+                        <div className="flex-1 min-h-0 flex flex-col p-2 sm:p-3 overflow-hidden bg-muted/15">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground px-2 pb-1.5 shrink-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="size-2 rounded-full bg-purple-500 animate-pulse" />
+                                    <span className="font-semibold text-foreground">
+                                        Dokumen Pendukung Kegiatan (PDF / Dokumen / Spreadsheet)
+                                    </span>
+                                </div>
+                                <span className="text-[11px] font-mono text-muted-foreground">
+                                    {document.file_pendukung?.split('/').pop()}
+                                </span>
+                            </div>
+                            <div className="flex-1 min-h-0 w-full rounded-xl border border-border overflow-hidden bg-card/60 shadow-inner relative flex items-center justify-center p-2">
+                                {/\.(jpe?g|png|webp|gif)$/i.test(document.file_pendukung || '') ? (
+                                    <img
+                                        src={previewPendukungUrl}
+                                        alt="Dokumen Pendukung"
+                                        className="max-h-full w-auto max-w-full object-contain rounded-lg shadow-md"
+                                    />
+                                ) : /\.(pdf)$/i.test(document.file_pendukung || '') ? (
+                                    <iframe
+                                        src={previewPendukungUrl}
+                                        className="w-full h-full border-0 absolute inset-0"
+                                        title="Dokumen Pendukung PDF"
+                                    />
+                                ) : (
+                                    <div className="text-center p-8 space-y-3">
+                                        <div className="size-14 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center mx-auto">
+                                            <Paperclip className="size-7" />
+                                        </div>
+                                        <h4 className="text-sm font-semibold text-foreground">
+                                            Berkas Lampiran Pendukung ({document.file_pendukung?.split('.').pop()?.toUpperCase()})
+                                        </h4>
+                                        <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                                            Format berkas ini tidak dapat dipratinjau langsung di dalam browser. Silakan unduh untuk membuka berkas secara penuh.
+                                        </p>
+                                        {downloadPendukungUrl && (
+                                            <Button asChild size="sm" className="gap-2">
+                                                <a href={downloadPendukungUrl} download>
+                                                    <Download className="size-3.5" />
+                                                    <span>Unduh Berkas Pendukung</span>
+                                                </a>
+                                            </Button>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-card m-4">
+                            <div className="size-14 rounded-2xl bg-purple-500/10 text-purple-600 flex items-center justify-center mb-3">
+                                <Paperclip className="size-7" />
+                            </div>
+                            <h3 className="text-base font-semibold text-foreground">
+                                Dokumen Pendukung Belum Diunggah
+                            </h3>
+                            <p className="text-xs text-muted-foreground max-w-md mt-1 mb-4 leading-relaxed">
+                                Pengusul belum melampirkan berkas dokumen pendukung (PDF, Word, atau Spreadsheet).
+                            </p>
+                        </div>
+                    )
+                ) : (
+                    /* activeTab === 'pdf' */
+                    previewUrl ? (
+                        <div className="flex-1 min-h-0 flex flex-col p-2 sm:p-3 overflow-hidden bg-muted/15">
+                            <div className="flex items-center justify-between text-xs text-muted-foreground px-2 pb-1.5 shrink-0">
+                                <div className="flex items-center gap-2">
+                                    <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                                    <span className="font-semibold text-foreground">
+                                        Berkas Proposal & KAK Terverifikasi di Storage Server FSTI ITK
+                                    </span>
+                                </div>
+                                <span className="text-[11px] font-mono text-muted-foreground">
+                                    {document.file_proposal?.split('/').pop() || 'Proposal.pdf'}
+                                </span>
+                            </div>
+                            <div className="flex-1 min-h-0 w-full rounded-xl border border-border overflow-hidden bg-neutral-900 shadow-inner relative">
+                                <iframe
+                                    src={previewUrl}
+                                    className="w-full h-full border-0 absolute inset-0"
+                                    title={`Proposal PDF ${document.nomor_pengajuan}`}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center p-8 border-2 border-dashed rounded-xl bg-card m-4">
+                            <div className="size-14 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
+                                <FileText className="size-7" />
+                            </div>
+                            <h3 className="text-base font-semibold text-foreground">
+                                Berkas PDF Fisik Belum Diunggah
+                            </h3>
+                            <p className="text-xs text-muted-foreground max-w-md mt-1 mb-4 leading-relaxed">
+                                Pengajuan ini didaftarkan melalui entri data sistem. Anda dapat memeriksa rincian digital RAB dan kepatuhan pagu SBM pada tab berikutnya.
+                            </p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setActiveTab('rab')}
+                                className="gap-2 text-xs"
+                            >
+                                <FileSpreadsheet className="size-3.5" />
+                                <span>Buka Lembar Rincian RAB Digital</span>
+                            </Button>
+                        </div>
+                    )
+                )}
             </DialogContent>
         </Dialog>
     );

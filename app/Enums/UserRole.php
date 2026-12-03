@@ -31,10 +31,12 @@ enum UserRole: string
         return match ($status) {
             DocumentStatus::Diajukan => true, // Initial system status or resubmission
             DocumentStatus::VerifikasiFakultas => in_array($this, [self::StafKeuangan, self::Pengusul]), // Staff can verify; applicant can resubmit revision
-            DocumentStatus::PerluRevisi => $this === self::StafKeuangan,
+            DocumentStatus::PerluRevisi => $this === self::StafKeuangan, // Hanya Staf Keuangan yang berwenang meminta revisi SBM
             DocumentStatus::MenungguSK => $this === self::StafKeuangan,
-            DocumentStatus::Disetujui => in_array($this, [self::Pimpinan, self::StafKeuangan]),
-            DocumentStatus::SpjDiverifikasi => $this === self::StafKeuangan,
+            DocumentStatus::Disetujui => $this === self::Pimpinan,
+            DocumentStatus::Ditolak => in_array($this, [self::Pimpinan, self::Admin]),
+            DocumentStatus::SpjDiverifikasi => in_array($this, [self::StafKeuangan, self::Pengusul]),
+            DocumentStatus::DiteruskanPPK => $this === self::StafKeuangan,
             DocumentStatus::DiprosesSakti => $this === self::StafKeuangan,
             DocumentStatus::DanaCair => $this === self::StafKeuangan,
         };

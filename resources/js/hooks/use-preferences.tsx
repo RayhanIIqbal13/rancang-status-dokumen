@@ -60,9 +60,16 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         if (typeof window === 'undefined') return DEFAULT_PREFERENCES;
         try {
             const saved = localStorage.getItem(STORAGE_KEY);
+            const appearance = localStorage.getItem('appearance') as ThemeMode | null;
+            let initial = DEFAULT_PREFERENCES;
             if (saved) {
-                return { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) };
+                initial = { ...DEFAULT_PREFERENCES, ...JSON.parse(saved) };
             }
+            // Align with appearance storage key if valid
+            if (appearance && ['light', 'dark', 'system'].includes(appearance)) {
+                initial.themeMode = appearance;
+            }
+            return initial;
         } catch {
             // fallback
         }
@@ -81,6 +88,29 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
         media.addEventListener('change', handler);
         return () => media.removeEventListener('change', handler);
+    }, []);
+
+    // Listen to cross-tab storage changes
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const handleStorage = (e: StorageEvent) => {
+            if (e.key === 'appearance' && e.newValue) {
+                const mode = e.newValue as ThemeMode;
+                if (['light', 'dark', 'system'].includes(mode)) {
+                    setPreferences((prev) => ({ ...prev, themeMode: mode }));
+                }
+            } else if (e.key === STORAGE_KEY && e.newValue) {
+                try {
+                    const parsed = JSON.parse(e.newValue);
+                    setPreferences((prev) => ({ ...prev, ...parsed }));
+                } catch {
+                    // ignore
+                }
+            }
+        };
+
+        window.addEventListener('storage', handleStorage);
+        return () => window.removeEventListener('storage', handleStorage);
     }, []);
 
     const resolvedThemeMode: 'light' | 'dark' =
@@ -128,6 +158,9 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
             const next = { ...prev, [key]: value };
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+                if (key === 'themeMode') {
+                    localStorage.setItem('appearance', value as string);
+                }
             } catch {
                 // ignore
             }
@@ -139,6 +172,7 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         setPreferences(DEFAULT_PREFERENCES);
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_PREFERENCES));
+            localStorage.setItem('appearance', DEFAULT_PREFERENCES.themeMode);
         } catch {
             // ignore
         }
@@ -161,7 +195,12 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
 export function usePreferences() {
     const context = useContext(PreferencesContext);
     if (!context) {
-        throw new Error('usePreferences must be used within a PreferencesProvider');
+        return {
+            preferences: DEFAULT_PREFERENCES,
+            setPreference: () => {},
+            resetPreferences: () => {},
+            resolvedThemeMode: 'light' as const,
+        };
     }
     return context;
 }
