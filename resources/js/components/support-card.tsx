@@ -15,7 +15,7 @@ export function SupportCard() {
                 </CardDescription>
                 <div className="pt-2 flex items-center justify-between text-[11px]">
                     <Link href="/status-tracking" className="text-primary font-medium hover:underline inline-flex items-center gap-1">
-                        <span>Alur 8 Tahap</span>
+                        <span>Alur 9 Tahap</span>
                         <ExternalLink className="size-2.5" />
                     </Link>
                     <a

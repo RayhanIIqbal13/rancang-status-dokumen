@@ -173,7 +173,7 @@ export default function Dashboard({
                                 className="rounded-xl border-white/30 bg-white/10 text-white hover:bg-white/20 backdrop-blur"
                             >
                                 <Link href="/status-tracking">
-                                    Lacak 8 Tahap
+                                    Lacak 9 Tahap
                                 </Link>
                             </Button>
                         </div>
@@ -332,7 +332,7 @@ export default function Dashboard({
                                             />
                                         </TableHead>
                                         <TableHead>Nama Kegiatan & Nomor</TableHead>
-                                        <TableHead>Status Dokumen (8 Tahap)</TableHead>
+                                        <TableHead>Status Dokumen (9 Tahap)</TableHead>
                                         <TableHead>Pengusul & Unit</TableHead>
                                         <TableHead className="text-right">Pagu Usulan</TableHead>
                                         <TableHead>Tanggal Pelaksanaan</TableHead>

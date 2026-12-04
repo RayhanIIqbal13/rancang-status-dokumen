@@ -494,7 +494,7 @@ export default function LaporanIndex({
                                     <div className="bg-card space-y-4 rounded-xl border p-5 shadow-2xs lg:col-span-7">
                                         <div className="flex items-center justify-between border-b pb-3">
                                             <div>
-                                                <h2 className="text-foreground text-sm font-semibold tracking-tight">Distribusi Berkas 8 Tahapan Alur</h2>
+                                                <h2 className="text-foreground text-sm font-semibold tracking-tight">Distribusi Berkas 9 Tahapan Alur</h2>
                                                 <p className="text-muted-foreground mt-0.5 text-xs">Sebaran dokumen pada alur verifikasi & pelacakan resmi</p>
                                             </div>
                                             <div className="bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-lg border">
@@ -1663,7 +1663,7 @@ function FormalReportDocument({
                                 </td>
                                 <td className="border border-black p-2 text-center font-semibold">-</td>
                                 <td className="border border-black p-2 text-neutral-800">
-                                    Dokumen dalam pengawasan siklus 8 alur SAK ITK
+                                    Dokumen dalam pengawasan siklus 9 alur SAK ITK
                                 </td>
                             </tr>
                         </tbody>
@@ -1671,11 +1671,11 @@ function FormalReportDocument({
                 </div>
             </div>
 
-            {/* BAGIAN II: SEBARAN 8 TAHAPAN ALUR DOKUMEN PENGAJUAN */}
+            {/* BAGIAN II: SEBARAN 9 TAHAPAN ALUR DOKUMEN PENGAJUAN */}
             <div className="mb-5 space-y-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-black flex items-center gap-1.5">
                     <span>II.</span>
-                    <span>DISTRIBUSI DOKUMEN PADA 8 TAHAPAN ALUR VERIFIKASI RESMI</span>
+                    <span>DISTRIBUSI DOKUMEN PADA 9 TAHAPAN ALUR VERIFIKASI RESMI</span>
                 </h2>
                 <div className="overflow-x-auto print:overflow-visible">
                     <table className="w-full min-w-[580px] print:min-w-0 border-collapse border border-black text-xs text-black">
